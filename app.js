@@ -538,8 +538,8 @@ const root = $('#root');
 function render() {
   if (S.user && S.view === 'project' && !canRemark()) { S.view = 'work'; const ov = $('#smov'); if (ov) ov.remove(); SM = null; }
   if (S.user && ['report', 'staff', 'pays'].includes(S.view) && !canSeeFin()) S.view = 'projects';
+  if (S.view === 'public') S.view = S.user ? 'projects' : 'login';   // parolsiz kirish olib tashlangan
   if (S.view === 'login') root.innerHTML = viewLogin();
-  else if (S.view === 'public') root.innerHTML = topBar() + viewPublic();
   else if (S.view === 'projects') root.innerHTML = topBar() + viewProjects();
   else if (S.view === 'project') root.innerHTML = topBar() + viewProject();
   else if (S.view === 'admin') root.innerHTML = topBar() + viewAdmin();
@@ -584,8 +584,6 @@ function viewLogin() {
       <button class="btn primary" style="width:100%;justify-content:center;margin-top:6px">Kirish</button>
     </form>
     ${cfgMissing() ? `<div class="card" style="margin-top:16px;text-align:left"><b>⚙️ Baza ulanmagan</b><div class="small muted">Admin bazani ulashi kerak.</div><button class="btn sm primary" style="margin-top:8px" data-act="show-cfg">Bazani ulash (admin)</button></div>` : ''}
-    <div class="sep">yoki</div>
-    <button class="btn" style="width:100%;justify-content:center" data-act="go-public">📄 Parolsiz kirish — tayyor Word fayllarni olish</button>
     ${!cfgMissing() ? `<div style="margin-top:14px;text-align:right"><button class="btn ghost sm" data-act="show-cfg" title="Baza sozlamasi (faqat admin)" style="opacity:.45">⚙️</button></div>` : ''}
   </div></div>`;
 }
@@ -1169,10 +1167,31 @@ function openProfile() {
 
 // Baza sozlamasi — faqat admin login va paroli bilan
 function openCfgModal() {
+  if (cfgMissing()) return openCfgForm('admin', '');
+  const ov = modal(`<h2>⚙️ Baza sozlamasi</h2>
+    <div class="small muted">Sozlamani ochish uchun admin login va parolini kiriting.</div>
+    <label class="fl">Admin login</label><input class="inp" id="caLogin" autocomplete="off">
+    <label class="fl">Admin paroli</label><input class="inp" id="caPass" type="password" autocomplete="new-password">
+    <div class="err" id="caErr"></div>
+    <div class="actions" style="justify-content:flex-end"><button class="btn" data-a="close">Bekor qilish</button><button class="btn primary" data-a="ok">🔓 Ochish</button></div>`);
+  setTimeout(() => ov.querySelector('#caLogin').focus(), 30);
+  const go = async () => {
+    const err = ov.querySelector('#caErr'); const login = ov.querySelector('#caLogin').value.trim(), pass = ov.querySelector('#caPass').value;
+    if (!login || !pass) { err.textContent = 'Login va parolni kiriting'; return; }
+    err.textContent = 'Tekshirilmoqda…';
+    try { const r = await rpc('zam_login', { p_login: login, p_password: pass }, 30000); rpc('zam_logout', { p_token: r.token }, 10000).catch(() => {});
+      if (!r.user || r.user.role !== 'admin') { err.textContent = 'Bu foydalanuvchi admin emas'; return; }
+    } catch (er) { err.textContent = er.status ? 'Login yoki parol noto‘g‘ri' : 'Bazaga ulanib bo‘lmadi'; return; }
+    ov.remove(); openCfgForm(login, pass);
+  };
+  ov.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'close') ov.remove(); else go(); };
+  ov.onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function openCfgForm(L0, P0) {
   const ov = modal(`<h2>⚙️ Baza sozlamasi</h2>
     <div class="small muted">Faqat admin o‘zgartira oladi. Saqlash uchun admin login va parolini kiriting.</div>
-    <label class="fl">Admin login</label><input class="inp" id="cfgLogin" autocomplete="off" value="admin">
-    <label class="fl">Admin paroli</label><input class="inp" id="cfgPass" type="password" autocomplete="off">
+    <div ${P0 ? 'hidden' : ''}><label class="fl">Admin login</label><input class="inp" id="cfgLogin" autocomplete="off" value="${esc(L0 || 'admin')}">
+    <label class="fl">Admin paroli</label><input class="inp" id="cfgPass" type="password" autocomplete="new-password"></div>
     <label class="fl">Supabase Project URL</label><input class="inp" id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(cfgMissing() ? '' : CFG.supabaseUrl)}">
     <label class="fl">Publishable key</label><input class="inp" id="cfgKey" placeholder="sb_publishable_..." value="${esc(cfgMissing() ? '' : CFG.supabaseKey)}">
     <div class="err" id="cfgErr"></div>
@@ -1182,7 +1201,7 @@ function openCfgModal() {
     if (a.dataset.a === 'close') return ov.remove();
     const err = ov.querySelector('#cfgErr'); err.textContent = 'Tekshirilmoqda…';
     const nc = { supabaseUrl: cleanUrl($('#cfgUrl').value), supabaseKey: $('#cfgKey').value.trim() };
-    const login = $('#cfgLogin').value.trim(), pass = $('#cfgPass').value;
+    const login = $('#cfgLogin').value.trim(), pass = P0 || $('#cfgPass').value;
     if (!nc.supabaseUrl || !nc.supabaseKey || !login || !pass) { err.textContent = 'Hamma maydonni to‘ldiring'; return; }
     try {
       const r = await rpc('zam_login', { p_login: login, p_password: pass }, 30000, nc);
@@ -1682,6 +1701,7 @@ function viewReport() {
   const mk = Object.keys(months).map(Number).sort((a, b) => b - a);
   return `<main class="mreport">
     <div class="rhead"><h1>Hisobot</h1>${repPanelBtns()}<span class="grow"></span>
+      ${canEditFin() ? '<button class="btn sm" data-act="report-pdf" title="Hisobotni PDF faylga">📄 PDF</button>' : ''}
       <button class="btn sm" data-act="report-xlsx" title="Excel faylga (oyma-oy)">⬇ Excel</button></div>
     ${S.repPanel === 'exp' ? expPanel() : ''}
     <div class="pcards">${P.map(periodCard).join('')}</div>
@@ -1745,6 +1765,48 @@ function viewStaff() {
           <span><b>${esc(x.p.data.short || x.p.data.name)}</b><small>${esc(x.task)} · ${+(Number(x.w.pct) || 0).toFixed(2)}%</small></span>
           <em class="${x.f.paid ? 'okc' : ''}">${x.f.paid ? 'berilgan ' + dayOf(x.f.paid.at) : 'berilmagan'}</em><b>${fmtSum(x.amt)}</b></div>`).join('')}</div>` : ''}`; }).join('') || '<div class="empty">Hali hech kimga pul taqsimlanmagan</div>'}</div>
   </main>`;
+}
+
+// ================= hisobotni PDF'ga (Rahbar, Boshqaruvchi, admin) =================
+function reportPdfHtml() {
+  const R = finRows(); const P = reportPeriods(R); const st = settings(); const n = v => fmtN(v);
+  const months = {}; for (const x of R) if (x.doneAt) (months[ymOf(x.doneAt)] = months[ymOf(x.doneAt)] || []).push(x);
+  for (const e of expenses()) { const k = ymOf(e.data.at); if (!months[k]) months[k] = []; }
+  const mk = Object.keys(months).map(Number).sort((a, b) => b - a);
+  const cm = ymOf(Date.now()); const ex = expenses().filter(e => ymOf(e.data.at) === cm);
+  const D = staffData();
+  const th = a => `<tr>${a.map(x => `<th>${x}</th>`).join('')}</tr>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hisobot</title><style>
+    @page{size:A4 landscape;margin:12mm}body{font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt;color:#1f2a3a;margin:0}
+    h1{font-size:17pt;margin:0;color:#2f6fde}h2{font-size:12.5pt;margin:16px 0 6px;color:#2f6fde;border-bottom:1.5px solid #2f6fde;padding-bottom:3px}
+    .sub{color:#6b7789;font-size:9.5pt;margin:2px 0 8px}table{width:100%;border-collapse:collapse;page-break-inside:auto}tr{page-break-inside:avoid}
+    th{background:#2f6fde;color:#fff;font-weight:700;padding:5px 6px;text-align:left;font-size:9.5pt}td{padding:4px 6px;border-bottom:1px solid #d3dae4}
+    td.n,th.n{text-align:right;white-space:nowrap}tr:nth-child(even) td{background:#f5f8fc}.tot td{font-weight:700;background:#eaf1fd!important}
+    .pos{color:#1f9d55;font-weight:700}.neg{color:#d93b30;font-weight:700}
+  </style></head><body>
+  <h1>${esc(st.orgName || 'Ekspertiza')} — moliyaviy hisobot</h1><div class="sub">Tuzilgan: ${fmtDate(Date.now())} · ${esc(S.user.fullName || S.user.shortName)} · summalar so‘mda</div>
+  <h2>Davrlar bo‘yicha</h2><table>${th(['Davr', 'Ishlar', 'Shartnoma', 'Ishchilarga', 'Qo‘sh. xarajat', 'Subpodryadchik', 'Umumiy chiqimlar', 'Sof foyda']).replace(/<th>(Ishlar|Shartnoma|Ishchilarga|Qo‘sh. xarajat|Subpodryadchik|Umumiy chiqimlar|Sof foyda)<\/th>/g, '<th class="n">$1</th>')}
+    ${P.map(c => `<tr><td><b>${esc(c.title)}</b></td><td class="n">${c.T.n}</td><td class="n">${n(c.T.contract)}</td><td class="n">${n(c.T.workers)}</td><td class="n">${n(c.T.extra)}</td><td class="n">${n(c.T.sub)}</td><td class="n">${c.T.exp != null ? n(c.T.exp) : '—'}</td><td class="n ${c.T.profit < 0 ? 'neg' : 'pos'}">${n(c.T.profit)}</td></tr>`).join('')}</table>
+  <h2>Oyma-oy</h2><table>${th(['Oy', 'Ishlar', 'Shartnoma', 'Ishchilarga', 'Xarajat (+chiqim)', 'Subpodryadchik', 'Sof foyda']).replace(/<th>(?!Oy)/g, '<th class="n">')}
+    ${mk.map(m => { const T = sumUp(months[m]); const e = expSum(x => ymOf(x.data.at) === m); return `<tr><td>${ymName(m)}</td><td class="n">${T.n}</td><td class="n">${n(T.contract)}</td><td class="n">${n(T.workers)}</td><td class="n">${n(T.extra + e)}</td><td class="n">${n(T.sub)}</td><td class="n ${T.profit - e < 0 ? 'neg' : 'pos'}">${n(T.profit - e)}</td></tr>`; }).join('') || '<tr><td colspan="7">—</td></tr>'}</table>
+  <h2>Umumiy chiqimlar — ${ymName(cm)}</h2><table>${th(['Sana', 'Chiqim', 'Kiritgan', 'Summa']).replace('<th>Summa', '<th class="n">Summa')}
+    ${ex.map(e => `<tr><td>${dayOf(e.data.at)}</td><td>${esc(e.data.name)}</td><td>${esc(e.data.by || '')}</td><td class="n">${n(e.data.amount)}</td></tr>`).join('') || '<tr><td colspan="4">Bu oyda chiqim yo‘q</td></tr>'}
+    <tr class="tot"><td></td><td>Jami</td><td></td><td class="n">${n(ex.reduce((t, e) => t + (Number(e.data.amount) || 0), 0))}</td></tr></table>
+  <h2>Xodimlar</h2><table>${th(['Xodim', 'Lavozim', 'Ishlar', 'Jami', 'Berilgan', 'Berilmagan', 'Olingan avans', 'Avans qoldig‘i']).replace(/<th>(?!Xodim|Lavozim)/g, '<th class="n">')}
+    ${D.map(([id, r]) => { const u = userById(id) || {}; return `<tr><td>${esc(u.fullName || '—')}</td><td>${esc(roleName(u.role))}</td><td class="n">${r.items.length}</td><td class="n">${n(r.total)}</td><td class="n">${n(r.paid)}</td><td class="n">${n(r.pending)}</td><td class="n">${r.advTot ? n(r.advTot) : ''}</td><td class="n ${r.advLeft ? 'neg' : ''}">${r.advLeft ? '−' + n(r.advLeft) : ''}</td></tr>`; }).join('')}</table>
+  </body></html>`;
+}
+async function exportReportPdf() {
+  const html = reportPdfHtml(); const name = `Hisobot ${todayStr()}.pdf`;
+  if (DESKTOP && DESKTOP.htmlPdf) {   // Windows dasturi: to'g'ridan-to'g'ri PDF fayl
+    try { toast('PDF tayyorlanmoqda…'); const b = await DESKTOP.htmlPdf(html, true);
+      if (DESKTOP.saveDownload) { const f = await DESKTOP.saveDownload(name, b); toast('📄 PDF saqlandi: ' + f, 6000); } else downloadBlob(new Blob([b], { type: 'application/pdf' }), name); return; } catch (e) { console.warn(e); }
+  }
+  // Brauzer va telefon: chop etish oynasi — «PDF sifatida saqlash» ni tanlang
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+  toast('Chop etish oynasida «PDF sifatida saqlash» (Save as PDF) ni tanlang', 6000);
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {} setTimeout(() => f.remove(), 60000); }, 400);
 }
 
 // ================= hisobotni Excel'ga yuklab olish =================
@@ -2534,6 +2596,7 @@ document.addEventListener('click', async e => {
   else if (a === 'fin-unlock') finUnlock();
   else if (a === 'pmore') { PLIM += 120; softRender(); }
   else if (a === 'chk-tog') { S.chkOpen = !S.chkOpen; render(); }
+  else if (a === 'report-pdf') { el.disabled = true; try { await exportReportPdf(); } finally { el.disabled = false; } }
   else if (a === 'rep-panel') { S.repPanel = S.repPanel === el.dataset.k ? null : el.dataset.k; render(); }
   else if (a === 'exp-add') { el.disabled = true; try { await expAdd(); } finally { el.disabled = false; } }
   else if (a === 'exp-del') { const d = getDoc(id); if (d && await confirmBox(`«${d.data.name}» — ${fmtSum(d.data.amount)} chiqimi o‘chirilsinmi?`, 'O‘chirish', true)) { await saveDoc('expense', id, d.data, true); render(); scheduleSync(300); } }
