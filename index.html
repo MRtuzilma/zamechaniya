@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ekspertiza</title>
+<link rel="icon" href="icon.png">
+<!-- Hamma fayllar bitta versiyada yuklansin (eski nusxa aralashib qolmasin) -->
+<script>document.write('<script src="version.js?t=' + Date.now() + '"><\/script>');</script>
+<script>(function () {
+  var v = encodeURIComponent(window.ZAM_VERSION || Date.now());
+  document.write('<link rel="stylesheet" id="appcss" href="app.css?v=' + v + '">');
+  window.ZAM_ASSETS = ['config.js?t=' + Date.now(), 'vendor/supabase.js?v=' + v, 'vendor/docx.iife.js?v=' + v, 'docxgen.js?v=' + v, 'ovoz.js?v=' + v, 'app.js?v=' + v];
+})();</script>
+</head>
+<body>
+<div id="root"></div>
+<script>window.ZAM_ASSETS.forEach(function (f) { document.write('<script src="' + f + '"><\/script>'); });</script>
+</body>
+</html>
