@@ -438,11 +438,13 @@ let _fit = { key: '', cls: [] };
 function fitTop(force) {
   const t = document.querySelector('.top'); if (!t) return;
   const key = t.innerHTML.length + '|' + t.querySelectorAll('.btn').length + '|' + innerWidth + '|' + S.zoom + '|' + t.className;
-  if (!force && key === _fit.key) { t.classList.add(..._fit.cls); return; }
-  t.classList.remove('fit1', 'fit2', 'fit3'); const cls = [];
-  for (const c of ['fit1', 'fit2', 'fit3']) { if (t.scrollWidth <= t.clientWidth + 1) break; t.classList.add(c); cls.push(c); }
-  _fit = { key, cls };
+  if (!force && key === _fit.key) { t.classList.add(..._fit.cls); placeMore(); return; }
+  t.classList.remove('fit1', 'fit2', 'fit3', 'fit4'); const cls = [];
+  for (const c of ['fit1', 'fit2', 'fit3', 'fit4']) { if (t.scrollWidth <= t.clientWidth + 1) break; t.classList.add(c); cls.push(c); }
+  _fit = { key, cls }; placeMore();
 }
+// ⋯ menyusi har doim yuqori panelning tagida chiqadi (panel ikki qator bo'lsa ham)
+function placeMore() { const t = document.querySelector('.top'), m = document.querySelector('.tmore.open .tm-items'); if (!t || !m) return; m.style.setProperty('top', (t.offsetHeight + 6) + 'px', 'important'); }
 window.addEventListener('resize', () => { clearTimeout(window.__ft); window.__ft = setTimeout(() => fitTop(true), 80); });
 function topBar() {
   const u = S.user;
@@ -1437,6 +1439,7 @@ async function nudge(pid, uid) {
   const p = getDoc(pid); const u = userById(uid); if (!p || !u || !canEditFin()) return;
   if (!await confirmBox(`${u.fullName || u.shortName} ga «${p.data.short || p.data.name}» ishiga zamechaniya berish haqida eslatma yuborilsinmi?`, '🔔 Eslatma yuborish')) return;
   await saveDoc('project', pid, { ...p.data, nudges: { ...(p.data.nudges || {}), [uid]: { at: Date.now(), by: S.user.shortName } } });
+  await sendSysMemo(pid, null, [uid], `Hurmatli ${u.fullName || u.shortName}, «${p.data.short || p.data.name}» loyihasini tekshirib, xulosa (zamechaniya) berishingiz kerak.`);
   render(); toast(`🔔 ${u.shortName} ga eslatma yuborildi`);
 }
 const nudgeKey = () => 'nudgeSeen:' + (S.user ? S.user.id : '');
@@ -2433,10 +2436,12 @@ function memoListHtml(tab, sid) {
     const seenBy = (m.data.to || []).map(id => ({ id, s: memoSeen(m.id, id) }));
     const allSeen = seenBy.length && seenBy.every(x => x.s);
     return `<div class="mm-r ${tab !== 'out' && !memoSeen(m.id, me) ? 'new' : ''}">
-      ${avaHtml(au, 32)}<div class="mm-b">
+      ${avaHtml(au, 26)}<div class="mm-b">
         <div class="mm-h"><b>${esc(tab === 'out' ? '→ ' + seenBy.map(x => (userById(x.id) || {}).shortName || '?').join(', ') : au.shortName || '')}</b><small>${fmtDate(m.data.at)}</small></div>
-        <div class="mm-w" ${p ? `data-act="memo-go" data-p="${esc(p.id)}" data-s="${esc(m.data.sectionId)}"` : ''} title="Ochish">📁 ${esc(p ? (p.data.short || p.data.name) : 'o‘chirilgan ish')} › <b>${esc(secN[m.data.sectionId] || '')}</b></div>
+        <div class="mm-w" ${p ? `data-act="memo-go" data-p="${esc(p.id)}" data-s="${esc(m.data.sectionId || '')}"` : ''} title="Ochish">📁 ${esc(p ? (p.data.short || p.data.name) : 'o‘chirilgan ish')}${secN[m.data.sectionId] ? ` › <b>${esc(secN[m.data.sectionId])}</b>` : ''}</div>
+        ${(q => q ? `<div class="mm-q">↩ ${esc(q.data.text.length > 90 ? q.data.text.slice(0, 90) + '…' : q.data.text)}</div>` : '')(m.data.replyTo && getDoc(m.data.replyTo))}
         <div class="mm-t">${esc(m.data.text)}</div>
+        ${tab !== 'out' && m.data.userId && m.data.userId !== me ? (S.memoReply === m.id ? `<div class="mm-rf"><textarea class="inp" id="mmRe" placeholder="${esc((au.shortName || '') + ' ga javob…')}"></textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-a="re-no">Bekor</button><button class="btn sm primary" data-a="re-send" data-id="${esc(m.id)}">↩ Yuborish</button></div></div>` : `<button class="btn sm mm-rb" data-a="reply" data-id="${esc(m.id)}">↩ Javob yozish</button>`) : ''}
         ${tab === 'out' ? `<div class="mm-s ${allSeen ? 'seen' : ''}" title="${esc(seenBy.map(x => ((userById(x.id) || {}).shortName || '?') + (x.s ? ' — ko‘rdi ' + fmtDate(x.s.data.at) : ' — hali ko‘rmadi')).join('\n'))}">${allSeen ? '✓✓ ko‘rildi' : '✓ yuborildi'}${seenBy.filter(x => x.s).map(x => ` · ${esc((userById(x.id) || {}).shortName || '')} ${fmtDate(x.s.data.at).slice(11)}`).join('')}</div>` : ''}
         ${tab === 'out' ? `<button class="xb mm-del" data-act="memo-del" data-id="${esc(m.id)}" title="O‘chirish">✕</button>` : ''}
       </div></div>`; }).join('') || `<div class="muted small" style="padding:16px 4px">${tab === 'out' ? 'Siz hali eslatma qoldirmagansiz' : 'Eslatmalar yo‘q'}</div>`;
@@ -2453,12 +2458,22 @@ function openMemos(sid) {
     if ((sid || S.memoTab === 'in')) { const L = sid ? myMemosIn().filter(m => m.data.sectionId === sid && m.data.projectId === S.projectId) : myMemosIn(); setTimeout(async () => { if (await markMemosSeen(L)) { const b = $('#mmBox'); if (!b) return; refreshMemoBadge(); if (SM) refreshSectionModal(); } }, 1200); }
   };
   ov.onclick = async e => { const a = e.target.closest('[data-a]'); if (!a) return;
-    if (a.dataset.a === 'close') ov.remove(); else if (a.dataset.a === 'tab') { S.memoTab = a.dataset.t; draw(); } };
+    if (a.dataset.a === 'close') { S.memoReply = null; ov.remove(); }
+    else if (a.dataset.a === 'tab') { S.memoTab = a.dataset.t; S.memoReply = null; draw(); }
+    else if (a.dataset.a === 'reply') { S.memoReply = a.dataset.id; draw(); setTimeout(() => { const t = ov.querySelector('#mmRe'); if (t) t.focus(); }, 30); }
+    else if (a.dataset.a === 're-no') { S.memoReply = null; draw(); }
+    else if (a.dataset.a === 're-send') {
+      const m = getDoc(a.dataset.id); const t = ov.querySelector('#mmRe'); const text = t ? t.value.trim() : '';
+      if (!m || !text) { toast('⚠️ Javob matnini yozing'); return; }
+      const p = getDoc(m.data.projectId);
+      await saveDoc('memo', nid('mm'), { projectId: m.data.projectId, sectionId: m.data.sectionId || null, round: (p && p.data.currentRound) || 1, text, to: [m.data.userId], replyTo: m.id, userId: S.user.id, authorName: S.user.shortName, at: Date.now() });
+      S.memoReply = null; draw(); refreshMemoBadge(); toast(`↩ Javob ${(userById(m.data.userId) || { shortName: m.data.authorName }).shortName} ga yuborildi`); scheduleSync(300);
+    } };
   ov._draw = draw; draw();
 }
 function refreshMemoBadge() { const b = $('.memobtn'); if (!b) return; const n = myMemosUnseen().length; b.classList.toggle('attn', !!n); const bb = b.querySelector('.lbadge'); if (bb) { bb.textContent = n; bb.hidden = !n; } }
 function memoBtnHtml() {
-  if (!S.user || !canRemark()) return '';
+  if (!S.user) return '';
   const any = myMemosIn().length || memos().some(m => m.data.userId === S.user.id); if (!any) return '';
   const n = myMemosUnseen().length;
   return `<button class="btn memobtn ${n ? 'attn' : ''}" data-act="memo-list" title="${n ? n + ' ta yangi eslatma' : 'Eslatmalar'}">✉<span class="lbl">Eslatmalar</span><b class="lbadge" ${n ? '' : 'hidden'}>${n}</b></button>`;
@@ -2628,7 +2643,7 @@ document.addEventListener('click', async e => {
   else if (a === 'sum-edit') editSumChange();
   else if (a === 'zoom' && el.dataset.d) { setZoom(+el.dataset.d); }
   else if (a === 'theme') { setTheme(!isDark()); }
-  else if (a === 'more') { S.moreOpen = !S.moreOpen; render(); }
+  else if (a === 'more') { S.moreOpen = !S.moreOpen; render(); placeMore(); }
   else if (a === 'open-link') { e.stopPropagation(); openLink(id); }
   else if (a === 'go-lines') { if (S.view === 'lines') go({ view: 'projects', projectId: null }); else go({ view: 'lines', lineFlt: null, lineLim: null }); }
   else if (a === 'line-open') lineOpen(id);
@@ -2675,7 +2690,7 @@ document.addEventListener('click', async e => {
   else if (a === 'sa-none') { const v = el.dataset.v === '1'; const n = SM.round; await saSave(SM.sectionId, d => { if (v) d.none[n] = Date.now(); else delete d.none[n]; }); if (v) toast('∅ «Zamechaniya yo‘q» deb belgilandi'); }
   else if (a === 'memo-new') memoNew();
   else if (a === 'memo-list') openMemos(el.dataset.s || null);
-  else if (a === 'memo-go') { const ov = $('#mmov'); if (ov) ov.remove(); const pid = el.dataset.p, sid = el.dataset.s; if (SM) closeSection(); go({ view: 'project', projectId: pid, roundView: null }); setTimeout(() => openSection(sid), 80); }
+  else if (a === 'memo-go') { const ov = $('#mmov'); if (ov) ov.remove(); const pid = el.dataset.p, sid = el.dataset.s; if (SM) closeSection(); go({ view: 'project', projectId: pid, roundView: null }); if (sid) setTimeout(() => openSection(sid), 80); }
   else if (a === 'memo-del') { const d = getDoc(id); if (d && d.data.userId === S.user.id && await confirmBox('Eslatma o‘chirilsinmi?', 'O‘chirish', true)) { await saveDoc('memo', id, d.data, true); const ov = $('#mmov'); if (ov && ov._draw) ov._draw(); render(); scheduleSync(300); } }
   else if (a === 'nb-form') { S.nbForm = !S.nbForm; refreshSectionModal(); if (S.nbForm) setTimeout(() => $('#nbCode') && $('#nbCode').focus(), 30); }
   else if (a === 'nb-add') { const code = $('#nbCode').value.trim(); let url = $('#nbUrl').value.trim(); const note = $('#nbNote').value.trim();

@@ -1347,4 +1347,37 @@ html.dark .btn:hover{box-shadow:0 2px 4px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.
 html.dark .btn.primary,html.dark .btn.green{box-shadow:0 3px 10px rgba(0,0,0,.35)}
 html.dark .srow.my,html.dark .srow.my.dn{background:#2a3a56!important}
 html.dark .srow.my.dn{background:#26402f!important}
-:root{--zamver:"1.7.19"}
+
+/* ⋯ menyusi: tugmalar dasturning boshqa tugmalari kabi (faqat ochiladigan menyu holatida) */
+@media(max-width:700px){.tmore .tm-items{min-width:210px;padding:10px;gap:8px;border-radius:16px;box-shadow:var(--raise)}}
+.top.fit2 .tmore .tm-items{min-width:210px;padding:10px;gap:8px;border-radius:16px;box-shadow:var(--raise)}
+@media(max-width:700px){.tmore .tm-items .btn{width:100%;height:40px;border-radius:12px!important;justify-content:flex-start;padding:0 12px;gap:10px;font-size:14px}}
+.top.fit2 .tmore .tm-items .btn{width:100%;height:40px;border-radius:12px!important;justify-content:flex-start;padding:0 12px;gap:10px;font-size:14px}
+@media(max-width:700px){.tmore .tm-items .zoomctl{display:flex;align-items:center;gap:8px}}
+.top.fit2 .tmore .tm-items .zoomctl{display:flex;align-items:center;gap:8px}
+@media(max-width:700px){.tmore .tm-items .zoomctl .btn{width:46px;flex:none;justify-content:center;padding:0}}
+.top.fit2 .tmore .tm-items .zoomctl .btn{width:46px;flex:none;justify-content:center;padding:0}
+@media(max-width:700px){.tmore .tm-items .zoomctl .zv{flex:1;text-align:center;font-weight:700;font-size:13px;color:var(--mute)}}
+.top.fit2 .tmore .tm-items .zoomctl .zv{flex:1;text-align:center;font-weight:700;font-size:13px;color:var(--mute)}
+/* eslatmalar — ixcham */
+.mm-list{gap:6px}
+.mm-r{gap:8px}
+.mm-b{padding:6px 10px;border-radius:4px 12px 12px 12px;background:var(--bg);box-shadow:var(--raise-sm)}
+.mm-h b{font-size:13px}
+.mm-w{font-size:11.5px;margin:1px 0 2px}
+.mm-t{font-size:13px;line-height:1.35}
+.mm-q{font-size:11.5px;color:var(--mute);border-left:2px solid var(--line);padding-left:6px;margin:2px 0 3px;font-style:italic}
+.mm-rb{margin-top:5px;padding:4px 10px!important;font-size:12px!important}
+.mm-rf{margin-top:6px}.mm-rf textarea{min-height:56px;font-size:13px}
+html.dark .mm-b{background:var(--card)}
+
+@media(max-width:700px){.tmore .tm-items{position:fixed!important;top:62px!important;right:10px!important;left:auto!important;max-width:calc(100vw - 20px)}}
+.top.fit2 .tmore .tm-items{position:fixed!important;top:62px!important;right:10px!important;left:auto!important}
+
+.top>.btn,.top>.user-chip,.top>.tmore,.top>.memobtn,.top>.logo,.top>.cloud{flex-shrink:0}
+.top.fit4 .user-chip .uc{display:none}
+.top.fit4{gap:6px;padding-left:10px;padding-right:10px}
+
+.top.fit4{flex-wrap:wrap;row-gap:8px;justify-content:flex-end}
+.top.fit4 .grow{display:none}
+:root{--zamver:"1.7.20"}
