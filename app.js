@@ -243,6 +243,10 @@ async function doSync() {
     if (fresh.length) notifyNew(fresh);
     checkNudges();
     if (freshLines && mustConfirmLines()) notifyLines(freshLines);
+    if (freshMemos.length && DESKTOP && DESKTOP.notify && (document.hidden || !document.hasFocus())) {
+      const m = freshMemos[0]; const p = getDoc(m.data.projectId); const sec = getDoc(m.data.sectionId);
+      DESKTOP.notify(`✉ ${m.data.authorName || 'Eslatma'}${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''}`, `${p ? (p.data.short || p.data.name) : ''}${sec ? ' › ' + sec.data.name : ''}\n${String(m.data.text).slice(0, 140)}`, 'memo');
+    }
     if (freshMemos.length) { try { SND.play('ok'); } catch (e) {} toast(`✉ ${freshMemos[0].data.authorName || ''}: yangi eslatma${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''} — «${String(freshMemos[0].data.text).slice(0, 60)}»`, 8000); }
     if (changed && canRemark()) for (const p of docs('project')) { if (!!p.data.ready !== readyState(p).done) await reconcileReady(p); }
     if (changed) softRender();
@@ -412,7 +416,7 @@ const initials = n => String(n || '?').split(/[\s.]+/).filter(Boolean).slice(0, 
 
 // yuqori panel sig'masa: 1) yozuvlar yashiriladi 2) kam ishlatiladiganlar «⋯» ga 3) logotip va orqaga tugmasi yashiriladi
 // yozuv o'lchami (A− / A+) — har bir xodim o'ziga qulayini tanlaydi
-const ZOOMS = [0.9, 1, 1.1, 1.25, 1.4];
+const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4];
 S.zoom = (() => { try { const z = +localStorage.getItem('zamZoom'); return ZOOMS.includes(z) ? z : 1; } catch (e) { return 1; } })();
 function applyZoom() { document.documentElement.style.zoom = S.zoom === 1 ? '' : String(S.zoom); }
 applyZoom();
@@ -420,6 +424,14 @@ function setZoom(d) {
   if (!Number.isFinite(d)) return;
   const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(S.zoom) + d)); S.zoom = ZOOMS[i];
   try { localStorage.setItem('zamZoom', String(S.zoom)); } catch (e) {} applyZoom(); render(); toast(`Yozuv o‘lchami: ${Math.round(S.zoom * 100)}%`);
+}
+// tungi rejim — har bir xodim o'zi tanlaydi
+const isDark = () => document.documentElement.classList.contains('dark');
+function setTheme(d) {
+  document.documentElement.classList.toggle('dark', d);
+  try { localStorage.setItem('zamTheme', d ? 'dark' : 'light'); } catch (e) {}
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = d ? '#161b24' : '#e7ecf3';
+  render(); toast(d ? '🌙 Tungi rejim' : '☀️ Kunduzgi rejim');
 }
 // Yuqori panel sig'masa ixchamlashtirish. Panel tarkibi va oyna kengligi o'zgarmagan bo'lsa — qayta o'lchamaymiz (sahifa qotmasligi uchun)
 let _fit = { key: '', cls: [] };
@@ -449,6 +461,7 @@ function topBar() {
       <button class="btn icon-btn ext-btn" data-act="ext-site" title="${esc(u.role === 'admin' ? 'https://supabase.com/' : extSite())}">🌐<span class="tm-l">${u.role === 'admin' ? 'Supabase' : 'Sayt'}</span></button>
       <span class="zoomctl" title="Yozuv o‘lchami"><button class="btn icon-btn" data-act="zoom" data-d="-1" title="Yozuvni kichraytirish" ${S.zoom <= ZOOMS[0] ? 'disabled' : ''}>A−</button><span class="zv">${Math.round(S.zoom * 100)}%</span><button class="btn icon-btn" data-act="zoom" data-d="1" title="Yozuvni kattalashtirish" ${S.zoom >= ZOOMS[ZOOMS.length - 1] ? 'disabled' : ''}>A+</button></span>
       <button class="btn icon-btn snd-btn" data-act="sound" title="${SND.on ? 'Tovushlar yoqilgan — o‘chirish' : 'Tovushlar o‘chirilgan — yoqish'}">${SND.on ? '🔊' : '🔇'}<span class="tm-l">${SND.on ? 'Ovozni o‘chirish' : 'Ovozni yoqish'}</span></button>
+      <button class="btn icon-btn th-btn" data-act="theme" title="${isDark() ? 'Kunduzgi rejim' : 'Tungi rejim'}">${isDark() ? '☀️' : '🌙'}<span class="tm-l">${isDark() ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
       ${u.role === 'admin' ? `<button class="btn" data-act="go-admin" title="Admin">⚙️<span class="lbl">Admin</span><span class="tm-l">Admin panel</span></button>` : ''}
     </div></div>` : ''}
     ${u ? `<div class="user-chip" data-act="profile" title="${esc(u.fullName || u.shortName)} — ${esc(roleName(u.role))}">${avaHtml(userById(u.id) || u, 30)}<span class="uc"><b>${esc(u.shortName)}</b><small>${esc(roleName(u.role))}</small></span></div>
@@ -705,9 +718,8 @@ function viewProjects() {
         <span class="pst" title="${p.data.ready ? 'Tayyor' : 'Jarayonda'}"></span>
         <div class="pmain">
           ${cancelBanner(p)}
-          <div class="pt">${NEW.has(p.id) ? '<span class="newdot">🔔</span>' : ''}${docNo(p)}${esc(p.data.short || p.data.name)}</div>
-          <div class="ps">${p.data.short ? esc(p.data.name) : esc(p.data.customer || '')}</div>
-          <div class="pready">${readyAvatars(p)}${siteChip(p)}${xulChip(p)}${(wf => wf.length ? `<span class="flagchip linkchip" data-act="wr-open" data-id="${esc(p.id)}" data-i="0" title="Yozilgan xulosa — bosib oling">✍ Xulosa yozildi${((writerDoc(p.id) || {}).data || {}).ready ? ' ✓' : ''}</span>` : '')(writerFiles(p.id))}${canSeeFin() && PI.per[p.id] && PI.per[p.id].paid ? '<span class="flagchip" title="Ishchilarga pul berildi">💸 Pul</span>' : (canSeeFin() && p.data.uploaded && PI.per[p.id] ? '<span class="flagchip warnchip" title="Xulosa olingan, lekin ishchilarga pul berilmagan">💸 Pul berilmagan</span>' : '')}</div>
+          <div class="pl1"><span class="pt">${NEW.has(p.id) ? '<span class="newdot">🔔</span>' : ''}${docNo(p)}${esc(p.data.short || p.data.name)}</span>${(t => t ? `<span class="ps" title="${t}">— ${t}</span>` : '')(p.data.short ? esc(p.data.name) : esc(p.data.customer || ''))}</div>
+          <div class="pready">${readyAvatars(p)}${siteChip(p)}${xulChip(p)}${(wf => wf.length ? `<span class="xlc linkchip" data-act="wr-open" data-id="${esc(p.id)}" data-i="0" title="Yozilgan xulosa — bosib oling">✍ Xulosa yozildi${((writerDoc(p.id) || {}).data || {}).ready ? ' ✓' : ''}</span>` : '')(writerFiles(p.id))}${canSeeFin() && PI.per[p.id] && PI.per[p.id].paid ? '<span class="flagchip" title="Ishchilarga pul berildi">💸 Pul</span>' : (canSeeFin() && p.data.uploaded && PI.per[p.id] ? '<span class="flagchip warnchip" title="Xulosa olingan, lekin ishchilarga pul berilmagan">💸 Pul berilmagan</span>' : '')}</div>
           <div data-typing-project="${esc(p.id)}"></div>
         </div>
         <div class="pside">
@@ -742,8 +754,7 @@ function projectForm(p = {}) {
       <div><label class="fl">Bog‘lanish uchun tel.</label><input class="inp" name="phone" value="${esc(p.phone ?? st.phone ?? '')}"></div>
       <div><label class="fl">Sana</label><input class="inp" type="date" name="date" value="${ds}"></div>
     </div>
-    <label class="fl">Zamechaniya beruvchi ekspertlar (har biri «Tayyor» bosadi, Word oxirida imzo qo‘yadi)</label>
-    <div class="row wrap">${S.users.filter(u => isRemarker(u) || (u.role === 'admin' && chosen.has(u.id))).map(u => `<label class="badge" style="cursor:pointer"><input type="checkbox" name="experts" value="${esc(u.id)}" ${chosen.has(u.id) ? 'checked' : ''}> ${esc(u.shortName)}</label>`).join('') || '<span class="muted small">Ekspertlar ro‘yxati internet bilan yuklanadi</span>'}</div>
+    <div class="small muted" style="margin-top:10px">🧩 Ekspertlar chastlarga biriktirilganlardan avtomatik qo‘shiladi (Chastlar sahifasi). Ish ichida «🧩 Chastlar bo‘yicha ekspertlar» bo‘limida o‘zgartirish mumkin.</div>
     <div class="actions" style="justify-content:flex-end"><button type="button" class="btn" data-close>Bekor qilish</button><button class="btn primary">Saqlash</button></div>
   </form>`;
 }
@@ -751,7 +762,6 @@ function readProjectForm(f) {
   const fd = new FormData(f); const o = {};
   for (const k of ['name', 'short', 'customer', 'designOrg', 'subOrg', 'reviewed', 'status', 'number', 'chiefExpert', 'specialist', 'phone']) o[k] = String(fd.get(k) || '').trim();
   o.date = fd.get('date') ? new Date(fd.get('date') + 'T12:00:00').getTime() : Date.now();
-  o.experts = fd.getAll('experts');
   return o;
 }
 function openProjectModal(existing) {
@@ -762,9 +772,15 @@ function openProjectModal(existing) {
     const o = readProjectForm(e.target);
     if (existing) { await saveDoc('project', existing.id, { ...existing.data, ...o, updatedBy: S.user.id, updatedByName: S.user.shortName }); }
     else {
-      const id = nid('p');
-      await saveDoc('project', id, { ...o, currentRound: 1, ready: false, createdBy: S.user.id, createdByName: S.user.shortName, createdAt: Date.now(), updatedBy: S.user.id, updatedByName: S.user.shortName });
-      await saveDoc('round', `${id}:r1`, { projectId: id, n: 1, comment: '', createdAt: Date.now(), closed: false });
+      const id = nid('p'); const now = Date.now();
+      // chastlarga biriktirilgan (standart) ekspertlar shu ishga qotiriladi; ishning ekspertlari — ularning yig'indisi
+      const asg = sections().map(sc => ({ sid: sc.id, c: secDefAt(sc.id, now).filter(x => userById(x)) })).filter(x => x.c.length);
+      const experts = [...new Set(asg.flatMap(x => x.c))];
+      await saveDoc('project', id, { ...o, experts, currentRound: 1, ready: false, createdBy: S.user.id, createdByName: S.user.shortName, createdAt: now, updatedBy: S.user.id, updatedByName: S.user.shortName });
+      await saveDoc('round', `${id}:r1`, { projectId: id, n: 1, comment: '', createdAt: now, closed: false });
+      for (const x of asg) await saveDoc('secas', `sa:${id}:${x.sid}`, { projectId: id, sectionId: x.sid, cands: x.c, owner: null, none: {}, by: S.user.shortName, at: now });
+      if (!experts.length) toast('⚠️ Chastlarga hali ekspert biriktirilmagan — «🧩 Chastlar» sahifasida belgilang', 7000);
+      scheduleSync(300);
       ov.remove(); go({ view: 'project', projectId: id, roundView: null }); return;
     }
     ov.remove(); render();
@@ -827,7 +843,7 @@ function viewProject() {
       const own = secOwner(p.id, s.id) === S.user.id; const cand = !own && !secOwner(p.id, s.id) && secCands(p.id, s.id).includes(S.user.id); const dn = own && isCur ? secDone(p, s.id, S.user.id) : '';
       return `<div class="srow ${xx ? 'has-x' : ''} ${own || cand ? 'my' : ''} ${dn ? 'dn' : ''}" data-act="open-section" data-id="${esc(s.id)}">
         <span class="sno">${i + 1}</span>
-        <span class="grow"><b>${esc(s.data.name)}</b>${cand && isCur ? ' <span class="tagw">✋ qabul qiling</span>' : ''}<span class="tp" data-typing-section="${esc(s.id)}"></span></span>
+        <span class="grow"><b>${esc(s.data.name)}</b>${own ? ' <span class="mytag">👤 Sizniki</span>' : ''}${cand && isCur ? ' <span class="tagw">✋ qabul qiling</span>' : ''}<span class="tp" data-typing-section="${esc(s.id)}"></span></span>
         ${own && isCur ? `<span class="mst" title="${dn === 'items' ? 'Zamechaniya berilgan' : dn === 'none' ? 'Zamechaniya yo‘q deb belgilangan' : 'Hali bajarilmagan'}">${dn === 'items' ? '✓' : dn === 'none' ? '∅' : '<i class="waitdot"></i>'}</span>` : ''}
         ${(o => o ? `<span class="sown" title="Mas’ul: ${esc((userById(o) || {}).fullName || '')}">${avaHtml(userById(o) || { shortName: '?' }, 20)}</span>` : (c => c.length ? `<span class="sown cand" title="Qabul qilinishi kutilmoqda">${c.map(id => avaHtml(userById(id) || { shortName: '?' }, 18)).join('')}</span>` : '')(secCands(p.id, s.id)))(secOwner(p.id, s.id))}
         ${its.length ? `<span class="scnt">${its.length}</span>${ok ? `<span class="sok">✓${ok}</span>` : ''}${xx ? `<span class="sx">✗${xx}</span>` : ''}<span class="dot" title="Zamechaniya berilgan"></span>` : ''}
@@ -948,14 +964,16 @@ function refreshSectionModal(first) {
   const sec = getDoc(SM.sectionId);
   const n = SM.round; const RO = SM.readOnly;
   const LOCK = !RO && p.data.ready && S.user.role !== 'admin';
-  const ED = !RO && !LOCK; // tahrirlash mumkinmi
+  const OWN = secOwner(p.id, SM.sectionId), CND = secCands(p.id, SM.sectionId);
+  const NOTMINE = !RO && S.user.role !== 'admin' && CND.length > 0 && OWN !== S.user.id;   // chast boshqa ekspertga biriktirilgan
+  const ED = !RO && !LOCK && !NOTMINE; // tahrirlash mumkinmi
   const items = itemsOf(p.id, n).filter(i => i.data.sectionId === SM.sectionId);
   const anyMark = itemsOf(p.id, n).some(i => i.data.status);
   const MARKS = RO ? anyMark : (p.data.ready || anyMark);
   if (keep && keep.q != null) SM.q = keep.q;
   box.style.display = 'contents';
   box.innerHTML = `
-    <div class="mhead"><div class="grow"><h2 style="margin:0">${esc(sec ? sec.data.name : '')}</h2><div class="small muted">${esc(p.data.name).slice(0, 120)} · <b>${n}-zamechaniya</b>${RO ? ' · faqat ko‘rish' : ''}${LOCK ? ' · 🔒 Tayyor' : ''}</div></div>
+    <div class="mhead"><div class="grow"><h2 style="margin:0">${esc(sec ? sec.data.name : '')}</h2><div class="small muted">${esc(p.data.name).slice(0, 120)} · <b>${n}-zamechaniya</b>${RO ? ' · faqat ko‘rish' : ''}${NOTMINE ? (CND.includes(S.user.id) && !OWN ? ' · ✋ avval «Men qabul qildim» ni bosing' : ` · ✍ bu chastga faqat ${esc((userById(OWN || CND[0]) || {}).shortName || '')} yozadi — siz eslatma qoldirishingiz mumkin`) : ''}${LOCK ? ' · 🔒 Tayyor' : ''}</div></div>
       <span class="tp" data-typing-section="${esc(SM.sectionId)}" style="color:var(--accent);font-size:13px"></span>
       <button class="btn green" data-act="sm-close" title="Zamechaniyalar saqlangan — bo‘limdan chiqish"><span style="font-size:18px">✓</span><span class="lbl">Saqlash va chiqish</span></button></div>
     ${secBarHtml(p, RO)}${normBarHtml(p, RO || !ED)}
@@ -1022,6 +1040,8 @@ async function addItem() {
   const ta = $('#newText'); const text = ta.value.trim();
   if (!text && !SM.pending.length) { toast('Zamechaniya matnini yozing'); return; }
   const p = getDoc(S.projectId); const n = p.data.currentRound || 1;
+  // zamechaniya yozgan ekspert ishning ekspertlari qatoriga qo'shiladi («Men tayyorman» va Word imzosi uchun)
+  if (isRemarker(S.user) && !(p.data.experts || []).includes(S.user.id)) await saveDoc('project', p.id, { ...p.data, experts: [...(p.data.experts || []), S.user.id] });
   await saveDoc('item', nid('i'), { projectId: p.id, round: n, sectionId: SM.sectionId, text, images: SM.pending.map(r => r.id), authorId: S.user.id, authorName: S.user.shortName, createdAt: Date.now(), order: Date.now(), status: null });
   // keyingi safar uchun ro'yxatga qo'shish (takrorlanmasa)
   if (text.length > 10) {
@@ -1311,9 +1331,13 @@ function leadRow(p) {
   return `<div class="prow lrow ${p.data.ready ? 'is-ready' : ''} ${f && f.paid ? 'paid' : ''} ${p.data.cancel ? 'cancel' : ''}" data-act="open-project" data-id="${esc(p.id)}" title="${esc(p.data.name)}">
     ${canPay() ? (payable ? `<label class="paybox ${f.paid ? 'on' : ''}" data-act="pay-tick" data-id="${esc(p.id)}" title="${f.paid ? 'Ishchilarga pul berilgan: ' + dayOf(f.paid.at) : 'Ishchilarga pul berildi deb belgilash (' + fmtSum(k.workers) + ')'}"><span class="box">${f.paid ? '✓' : ''}</span></label>` : '<span class="paybox none" title="Summa taqsimlanmagan"></span>') : '<span class="paybox ph"></span>'}
     <span class="pst" title="${p.data.ready ? 'Zamechaniya tayyor' : 'Jarayonda'}"></span>
-    <div class="pmain">${cancelBanner(p, 'sm')}<div class="pt">${NEW.has(p.id) ? '<span class="newdot">🔔</span>' : ''}${docNo(p)}${esc(p.data.short || p.data.name)}</div><div class="ps">${p.data.short ? esc(p.data.name) : esc(p.data.customer || '')}</div></div>
-    <div class="lav">${readyAvatars(p, 20)}</div>
-    <div class="lst"><span class="${p.data.accepted ? 'on' : ''} ${p.data.accepted && p.data.accepted.url ? 'lk' : ''}" ${p.data.accepted && p.data.accepted.url ? `data-act="open-link" data-id="${esc(p.id)}"` : ''} title="${p.data.accepted ? 'Saytga yuklangan ' + dayOf(p.data.accepted.at) + (p.data.accepted.url ? ' — bosing, saytda ochiladi' : '') : 'Saytga yuklanmagan'}">${p.data.accepted ? '✓' : '○'} Saytga yuklandi${p.data.accepted && p.data.accepted.url ? ' ↗' : ''}</span>${(wf => wf.length ? `<span class="on lk" data-act="wr-open" data-id="${esc(p.id)}" data-i="0" title="Xulosa yozuvchi yuklagan: ${esc(wf.map(f => f.name).join(', '))}">✍ Yozildi ⬇</span>` : '')(writerFiles(p.id))}<span class="${p.data.uploaded ? 'on' : ''} ${(p.data.xulosaFiles || []).length ? 'lk' : ''}" ${(p.data.xulosaFiles || []).length ? `data-act="get-xulosa" data-id="${esc(p.id)}"` : ''} title="${p.data.uploaded ? 'Xulosa olingan ' + dayOf(p.data.uploaded.at) : 'Xulosa olinmagan'}">${p.data.uploaded ? '✓' : '○'} Xulosa${(p.data.xulosaFiles || []).length ? ' ⬇' : ''}</span></div>
+    <div class="pmain">${cancelBanner(p, 'sm')}
+      <div class="pl1"><span class="pt">${NEW.has(p.id) ? '<span class="newdot">🔔</span>' : ''}${docNo(p)}${esc(p.data.short || p.data.name)}</span>${(t => t ? `<span class="ps" title="${t}">— ${t}</span>` : '')(p.data.short ? esc(p.data.name) : esc(p.data.customer || ''))}</div>
+      <div class="pready">${readyAvatars(p, 20)}
+        ${p.data.accepted ? (p.data.accepted.url ? `<span class="slc" data-act="open-link" data-id="${esc(p.id)}" title="Saytga yuklangan ${dayOf(p.data.accepted.at)} — bosing, saytda ochiladi">🌐 Sayt</span>` : `<span class="slc" title="Saytga yuklangan ${dayOf(p.data.accepted.at)}">🌐 Saytda</span>`) : '<span class="offc" title="Saytga yuklanmagan">○ Sayt</span>'}
+        ${(p.data.xulosaFiles || []).length ? `<span class="xlc linkchip" data-act="get-xulosa" data-id="${esc(p.id)}" title="Xulosa olingan ${p.data.uploaded ? dayOf(p.data.uploaded.at) : ''} — bosib oling">📄 Xulosa ⬇</span>` : p.data.uploaded ? `<span class="xlc" title="Xulosa olingan ${dayOf(p.data.uploaded.at)}">📄 Xulosa</span>` : '<span class="offc" title="Xulosa olinmagan">○ Xulosa</span>'}
+        ${(wf => wf.length ? `<span class="xlc linkchip" data-act="wr-open" data-id="${esc(p.id)}" data-i="0" title="Xulosa yozuvchi yuklagan: ${esc(wf.map(f => f.name).join(', '))}">✍ Yozildi ⬇</span>` : '')(writerFiles(p.id))}
+      </div></div>
     <div class="lsum">${k ? `<b title="${f.change ? esc('Summa o‘zgardi: ' + (f.change.reason || '')) : 'Shartnoma summasi'}">${f.change ? struck(f.change.prev, k.contract) : ''}${fmtN(k.contract)}</b>${payable ? `<small class="${f.paid ? 'okc' : ''}">ishchilarga ${fmtN(k.workers)}</small>` : ''}` : '<small class="muted">summa yo‘q</small>'}</div>
   </div>`;
 }
@@ -1383,10 +1407,10 @@ function openLink(pid) {
   window.open(url, '_blank', 'noopener'); render();
 }
 const siteChip = p => p.data.accepted ? (p.data.accepted.url
-  ? (linkFresh(p) ? `<span class="sitebtn" data-act="open-link" data-id="${esc(p.id)}" title="Ish saytga yuklandi — bosing va ko‘ring: ${esc(p.data.accepted.url)}">🌐 Saytga yuklandi — 👁 Ochib ko‘ring<i class="lring"></i></span>`
-    : `<span class="flagchip linkchip" data-act="open-link" data-id="${esc(p.id)}" title="Saytda ochish: ${esc(p.data.accepted.url)}">🌐 Saytda ↗</span>`)
-  : '<span class="flagchip" title="Saytga yuklandi">🌐 Saytda</span>') : '';
-const xulChip = p => p.data.uploaded ? `<span class="flagchip ${(p.data.xulosaFiles || []).length ? 'linkchip' : ''}" ${(p.data.xulosaFiles || []).length ? `data-act="get-xulosa" data-id="${esc(p.id)}" title="Bosing — xulosani olish"` : 'title="Xulosa olindi"'}>📝 Xulosa olindi${(p.data.xulosaFiles || []).length ? ' ⬇' : ''}</span>` : '';
+  ? (linkFresh(p) ? `<span class="slc new" data-act="open-link" data-id="${esc(p.id)}" title="Ish saytga yuklandi — bosing va ko‘ring: ${esc(p.data.accepted.url)}">🌐 Saytda — oching</span>`
+    : `<span class="slc" data-act="open-link" data-id="${esc(p.id)}" title="Saytda ochish: ${esc(p.data.accepted.url)}">🌐 Sayt</span>`)
+  : '<span class="slc" title="Saytga yuklandi">🌐 Saytda</span>') : '';
+const xulChip = p => p.data.uploaded ? `<span class="xlc ${(p.data.xulosaFiles || []).length ? 'linkchip' : ''}" ${(p.data.xulosaFiles || []).length ? `data-act="get-xulosa" data-id="${esc(p.id)}" title="Bosing — xulosani olish"` : 'title="Xulosa olindi"'}>📄 Xulosa${(p.data.xulosaFiles || []).length ? ' ⬇' : ''}</span>` : '';
 function getXulosa(pid) {
   const p = getDoc(pid); const fl = (p && p.data.xulosaFiles) || []; if (!fl.length) { toast('Xulosa fayli yuklanmagan'); return; }
   if (fl.length === 1) { openXulosa(0, false, pid); return; }
@@ -1481,8 +1505,8 @@ function batchPanel(all) {
 function payBanner(pi) {
   if (!pi.any) return '';
   return `<div class="paybanner">
-    <div class="pb1"><span>${pi.mine ? 'Yakunlangan ishlardan olishingiz kerak' : 'Yakunlangan, hali berilmagan'}</span><b>${fmtSum(pi.sum.done)}</b></div>
     <div class="pb1"><span>${pi.mine ? 'Jarayondagi ishlardan' : 'Jarayondagi ishlar'}</span><b>${fmtSum(pi.sum.work)}</b></div>
+    <div class="pb1"><span>${pi.mine ? 'Yakunlangan ishlardan olishingiz kerak' : 'Yakunlangan, hali berilmagan'}</span><b>${fmtSum(pi.sum.done)}</b></div>
     <div class="pb1 faded"><span>${pi.mine ? 'Shu paytgacha olgansiz' : 'Shu paytgacha berilgan'}</span><b>${fmtSum(pi.sum.paid)}</b></div>
     ${pi.mine ? (A => { if (!A.length) return ''; const tot = A.reduce((t, a) => t + a.amt, 0), back = A.reduce((t, a) => t + a.back, 0), left = Math.max(0, tot - back);
       return `<div class="pb1 adv ${left ? '' : 'faded'}" title="${esc(A.map(a => dayOf(a.d.at) + ': ' + fmtSum(a.amt) + (a.d.deduct ? '' : ' (hali ushlab qolinmaydi)')).join('\n'))}"><span>Olingan avans</span><b>${fmtSum(tot)}</b><small>to‘langan ${fmtN(back)} · ${left ? `qoldiq <em>−${fmtN(left)}</em>` : '✓ to‘liq qaytgan'}</small></div>`; })(advLedger().byU[S.user.id] || []) : ''}
@@ -2260,6 +2284,23 @@ async function advAdd(uid) {
 }
 
 // ================= CHASTLAR: mas'ul ekspert, QMQ/SHNQ, eslatmalar =================
+// Rahbar/Boshqaruvchi chast ekspertini o'zgartirganda — ekspertga eslatma bo'lib boradi
+async function sendSysMemo(pid, sid, to, text) {
+  to = (to || []).filter(Boolean); if (!to.length) return;
+  const p = getDoc(pid);
+  await saveDoc('memo', nid('mm'), { projectId: pid, sectionId: sid, round: (p && p.data.currentRound) || 1, text, to, userId: S.user.id, authorName: S.user.shortName, at: Date.now(), sys: true });
+  scheduleSync(300);
+}
+// Ishning ekspertlari = chastlarga biriktirilganlar + allaqachon zamechaniya yozganlar
+async function syncProjectExperts(pid) {
+  const p = getDoc(pid); if (!p) return;
+  const fromSec = sections().flatMap(sc => secCands(pid, sc.id));
+  const wrote = docs('item').filter(i => i.data.projectId === pid).map(i => i.data.authorId);
+  const ex = [...new Set([...fromSec, ...wrote])].filter(id => { const u = userById(id); return u && isRemarker(u); });
+  const old = p.data.experts || [];
+  if (ex.length === old.length && ex.every(x => old.includes(x))) return;
+  await saveDoc('project', pid, { ...p.data, experts: ex, updatedBy: S.user.id, updatedByName: S.user.shortName }); scheduleSync(300);
+}
 const secAs = (pid, sid) => getDoc(`sa:${pid}:${sid}`);
 // Rahbar/Boshqaruvchi har bir chast uchun ekspertlarni bir marta belgilaydi (standart) — yangi ishlarda avtomatik biriktiriladi.
 // Ishning o'zida o'zgartirilsa (override) — shu ish uchun alohida saqlanadi.
@@ -2319,7 +2360,7 @@ function viewSecDef() {
     <div class="card sadef">${saRowsHtml(sections(), secDef, null, A, '', 'sd-add', S.users.filter(isRemarker)) || '<div class="empty">Chastlar (bo‘limlar) hali qo‘shilmagan</div>'}</div></main>`;
 }
 function secAssignCard(p) {
-  const A = canAssign(); const pool = (p.data.experts || []).map(userById).filter(Boolean);
+  const A = canAssign(); const pool = S.users.filter(u => isRemarker(u) && u.active !== false);
   const set = sections().filter(s => secCands(p.id, s.id).length).length;
   return `<details class="card wcard sacard" ${S.saOpen ? 'open' : ''}><summary data-act="sa-tog">🧩 Chastlar bo‘yicha ekspertlar <small class="muted">${set} / ${sections().length} chastga biriktirilgan${A ? ' · o‘zgartirish shu ish uchun' : ''}</small></summary>
     <div class="sa-list">${saRowsHtml(sections(), sid => secCands(p.id, sid), sid => secOwner(p.id, sid), A, `data-p="${esc(p.id)}"`, 'sa-add', pool)}</div></details>`;
@@ -2339,7 +2380,7 @@ async function markMemosSeen(list) {
 }
 function secBarHtml(p, RO) {
   const sid = SM.sectionId; const c = secCands(p.id, sid); const own = secOwner(p.id, sid); const me = S.user.id; const n = SM.round;
-  const exps = (p.data.experts || []).filter(id => !c.includes(id)).map(userById).filter(Boolean);
+  const exps = S.users.filter(u => isRemarker(u) && u.active !== false && !c.includes(u.id));
   const A = canAssign() && !RO; const sa = (secAs(p.id, sid) || {}).data || {};
   const done = own === me ? secDone(p, sid, me, n) : '';
   const inMemo = memos().filter(m => m.data.projectId === p.id && m.data.sectionId === sid && (m.data.to || []).includes(me));
@@ -2586,6 +2627,7 @@ document.addEventListener('click', async e => {
   else if (a === 'cancel-reason') editCancel();
   else if (a === 'sum-edit') editSumChange();
   else if (a === 'zoom' && el.dataset.d) { setZoom(+el.dataset.d); }
+  else if (a === 'theme') { setTheme(!isDark()); }
   else if (a === 'more') { S.moreOpen = !S.moreOpen; render(); }
   else if (a === 'open-link') { e.stopPropagation(); openLink(id); }
   else if (a === 'go-lines') { if (S.view === 'lines') go({ view: 'projects', projectId: null }); else go({ view: 'lines', lineFlt: null, lineLim: null }); }
@@ -2618,7 +2660,12 @@ document.addEventListener('click', async e => {
     if (on && !await confirmBox(`${u.shortName || ''}: ${fmtSum(d.data.amount)} avans ishlaridan ushlab qolinsinmi?`, 'Ha, ushlab qolish')) return;
     await saveDoc('advance', id, { ...d.data, deduct: on ? { at: Date.now(), by: S.user.shortName } : null }); render(); scheduleSync(300); }
   else if (a === 'adv-del') { const d = getDoc(id); if (d && await confirmBox(`${(userById(d.data.userId) || {}).shortName || ''}: ${fmtSum(d.data.amount)} avans o‘chirilsinmi?`, 'O‘chirish', true)) { await saveDoc('advance', id, d.data, true); render(); scheduleSync(300); } }
-  else if (a === 'sa-rm') { if (!canAssign()) return; const u = el.dataset.u; await saSave(el.dataset.s || SM.sectionId, d => { d.cands = d.eff.filter(x => x !== u); }, el.dataset.p || S.projectId); }
+  else if (a === 'sa-rm') { if (!canAssign()) return; const u = el.dataset.u; const sid = el.dataset.s || SM.sectionId, pid = el.dataset.p || S.projectId;
+    const sec = getDoc(sid); const who = userById(u) || {};
+    const r = await askReason(`«${esc(sec ? sec.data.name : '')}» chastidan ${esc(who.shortName || '')} olinsinmi?`, 'Sababi ekspertga shu chastga yozilgan eslatma bo‘lib boradi.'); if (!r) return;
+    await saSave(sid, d => { d.cands = d.eff.filter(x => x !== u); }, pid);
+    await sendSysMemo(pid, sid, [u], `🔄 Sizdan «${sec ? sec.data.name : ''}» chasti olindi. Sababi: ${r.reason}`);
+    await syncProjectExperts(pid); }
   else if (a === 'sa-reset') { if (!canAssign()) return; await saSave(el.dataset.s, d => { delete d.cands; }, el.dataset.p || S.projectId); toast('↺ Standart ekspertlar qaytarildi'); }
   else if (a === 'sa-tog') { S.saOpen = !el.parentElement.open; }
   else if (a === 'sd-rm') { const u = el.dataset.u; await sdSave(el.dataset.s, d => { d.cands = d.cands.filter(x => x !== u); }); }
@@ -2775,7 +2822,15 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'expMonth') { S.expMonth = +e.target.value; render(); return; }
-  if (e.target.classList.contains('sa-add')) { const v = e.target.value; if (v && canAssign()) saSave(e.target.dataset.s, d => { const c = [...d.eff]; if (!c.includes(v) && c.length < 3) c.push(v); d.cands = c; }, e.target.dataset.p || S.projectId); return; }
+  if (e.target.classList.contains('sa-add')) { const v = e.target.value; const sid = e.target.dataset.s, pid = e.target.dataset.p || S.projectId; e.target.value = '';
+    if (v && canAssign()) (async () => { const sec = getDoc(sid); const prev = secCands(pid, sid);
+      const r = prev.length ? await askReason(`«${esc(sec ? sec.data.name : '')}» chastiga ${esc((userById(v) || {}).shortName || '')} qo‘shilsinmi?`, 'Chastda allaqachon ekspert bor. Sababini yozing — u ekspertlarga eslatma bo‘lib boradi.') : { reason: '' };
+      if (!r) return;
+      await saSave(sid, d => { const c = [...d.eff]; if (!c.includes(v) && c.length < 3) c.push(v); d.cands = c; }, pid);
+      await sendSysMemo(pid, sid, [v], `📌 Sizga «${sec ? sec.data.name : ''}» chasti biriktirildi.${r.reason ? ' Izoh: ' + r.reason : ''}`);
+      if (r.reason && prev.length) await sendSysMemo(pid, sid, prev, `🔄 «${sec ? sec.data.name : ''}» chastiga ${(userById(v) || {}).shortName || ''} ham qo‘shildi. Sababi: ${r.reason}`);
+      await syncProjectExperts(pid); })();
+    return; }
   if (e.target.classList.contains('sd-add')) { const v = e.target.value; if (v) sdSave(e.target.dataset.s, d => { if (!d.cands.includes(v) && d.cands.length < 3) d.cands.push(v); }); return; }
   if (e.target.id === 'expFile') { const L = $('#expFileL'); if (L) L.textContent = e.target.files.length ? `Chek (${e.target.files.length})` : 'Chek'; return; }
   if (e.target.classList.contains('av-file')) { e.target.closest('label').classList.toggle('has', !!e.target.files.length); return; }
@@ -2843,6 +2898,7 @@ document.addEventListener('pointerdown', e => {
 
 // ================= dasturdan chiqish (Windows dasturi) =================
 if (DESKTOP) {
+  if (DESKTOP.onNotifyClick) DESKTOP.onNotifyClick(k => { if (k === 'memo' && S.user) openMemos(null); });
   DESKTOP.onCloseRequest(async () => {
     if (document.querySelector('#exitMsg')) return;
     const ov = modal(`<h2>💾 Ishni saqlang</h2><div id="exitMsg" class="muted">O‘zgarishlar tekshirilmoqda…</div>

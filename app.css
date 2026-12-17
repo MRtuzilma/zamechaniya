@@ -1094,4 +1094,257 @@ label.xb{cursor:pointer}label.xb.has{background:var(--green-bg);color:var(--gree
 .stabs{display:inline-flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:14px;box-shadow:var(--inset)}
 .stabs button{border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;background:transparent;color:var(--mute);cursor:pointer}
 .stabs button.on{background:var(--bg);color:var(--accent);box-shadow:var(--raise-sm)}
-:root{--zamver:"1.7.13"}
+
+/* 1.7.16 — ishlar ro'yxati (10-variant): ingichka qatorlar, kichik «Sayt» belgisi */
+.plist{gap:6px}
+.prow,.prow.is-ready{padding:7px 14px;min-height:0;gap:12px;border-radius:12px;box-shadow:2px 2px 6px #c3cbd7b0,-2px -2px 6px #ffffffd0}
+.prow:hover{transform:none;outline:1.5px solid #2f6fde33}
+.prow .pst{width:9px;height:9px;box-shadow:none}
+.prow .pl1{display:flex;gap:8px;align-items:baseline;min-width:0}
+.prow .pl1 .pt{flex:0 1 auto;font-size:13.5px;max-width:62%}
+.prow .pl1 .ps{flex:1 1 0;min-width:60px;font-size:12px}
+.prow .pready{margin-top:4px;gap:8px}
+.prow .pside{gap:0;line-height:1.25}
+.prow .pside .mypay{font-size:13px}
+.slc{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:#3b5f99;background:#e6edf8;border-radius:7px;padding:2px 7px;white-space:nowrap;cursor:pointer;animation:none}
+.slc.new::after{content:'';width:6px;height:6px;border-radius:50%;background:#2f6fde;margin-left:2px}
+.slc:hover{background:#d9e4f5}
+.xlc{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;color:#8a5a2b;background:#f5ece3;border-radius:7px;padding:2px 7px;white-space:nowrap}
+.xlc.linkchip{cursor:pointer}.xlc.linkchip:hover{background:#efe1d3}
+.lslim{padding:7px 14px!important;margin-bottom:8px!important;box-shadow:2px 2px 6px #c3cbd7b0,-2px -2px 6px #ffffffd0!important;animation:none!important}
+.lslim.attn.site{background:var(--bg)!important;border-left:0!important}
+.lslim .lring{display:none!important}
+@media(max-width:640px){.prow .pl1{flex-wrap:wrap}.prow .pl1 .pt{max-width:100%}.prow .pl1 .ps{flex-basis:100%}.prow .pside .pdate{display:none}}
+
+.lslim.site .lb-t2,.lslim.site .lb-t2 b{color:var(--mute)!important;font-weight:500}
+.lslim.site .lb-go2{color:var(--accent)!important}
+@media(max-width:640px){.lslim{flex-wrap:nowrap!important;gap:8px!important}.lslim .lb-t2{display:none!important}.lslim>span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+
+@media(max-width:640px){.prow .pl1{display:block}.prow .pl1 .pt{display:block;max-width:none;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.prow .pl1 .ps{display:block;margin-top:1px}}
+
+.prow.lrow{align-items:center}
+.prow.lrow .pmain{flex:1;min-width:0}
+.prow.lrow .lsum{flex:none;text-align:right;line-height:1.25}
+.offc{display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;color:#9aa5b5;border:1px dashed #c3ccd9;border-radius:7px;padding:1px 7px;white-space:nowrap}
+
+.prow.lrow{display:flex!important;grid-template-columns:none!important}
+.prow.lrow .lsum{margin-left:auto;min-width:120px}
+
+.prow .pl1 .ps,.prow.lrow .pl1 .ps{flex:0 1 auto;max-width:min(380px,40%)}
+@media(max-width:640px){.prow .pl1 .ps{max-width:100%;display:block}}
+
+
+/* 1.7.17 — ishlar ro'yxati: har bir ish alohida «kartochka», aniq soya */
+:root{--card:#f7f9fc;--cardsh:0 1px 2px rgba(25,40,70,.07),0 3px 10px rgba(25,40,70,.09);--cardsh2:0 2px 4px rgba(25,40,70,.08),0 8px 22px rgba(25,40,70,.14);--cardbd:rgba(255,255,255,.9)}
+.plist{gap:10px!important}
+.prow,.prow.is-ready{background:var(--card)!important;box-shadow:var(--cardsh)!important;border:1px solid var(--cardbd);border-radius:14px;padding:9px 16px;transition:box-shadow .15s,transform .15s}
+.prow:hover{outline:0;box-shadow:var(--cardsh2)!important;transform:translateY(-1px)}
+.lslim{background:var(--card)!important;box-shadow:var(--cardsh)!important;border:1px solid var(--cardbd)}
+.th-btn{font-size:17px}
+
+/* tungi rejim */
+html.dark{color-scheme:dark;
+  --bg:#161b24; --bg2:#1b212c; --ink:#e3e8f0; --mute:#94a0b3; --line:#2c3545;
+  --hi:#212938; --lo:#0b0e13; --accent:#5b8ff0; --accent2:#79a6ff; --green:#34c26f; --green-bg:#173325;
+  --red:#ef6158; --red-bg:#3a1d1c; --amber:#e0a826;
+  --card:#1f2632; --cardbd:rgba(255,255,255,.05);
+  --cardsh:0 1px 2px rgba(0,0,0,.35),0 4px 12px rgba(0,0,0,.35);
+  --cardsh2:0 2px 4px rgba(0,0,0,.4),0 10px 26px rgba(0,0,0,.5)}
+html.dark img{filter:none}
+html.dark ::placeholder{color:#6d788a}
+html.dark .prow:hover{outline:0}
+html.dark .btn.primary{box-shadow:4px 4px 10px #0e0f11,-4px -4px 10px var(--hi)}
+html.dark .btn.green{box-shadow:4px 4px 10px #0e100f,-4px -4px 10px var(--hi)}
+html.dark .badge.ready{box-shadow:3px 3px 8px #0e100f,-3px -3px 8px var(--hi)}
+html.dark .typing{background:#202a40}
+html.dark .item.x{box-shadow:3px 3px 7px #110e0d,-3px -3px 7px #0f0f0f}
+html.dark .item.x .txt{color:#e7a9a5}
+html.dark .sectag{background:#202a40}
+html.dark .toast{background:#3f4a5a}
+html.dark .pill.ad{background:#261e3c}
+html.dark .srow .scnt{background:#202a40}
+html.dark .srow.has-x{box-shadow:3px 3px 7px #110e0d,-3px -3px 7px #0f0f0f}
+html.dark .pill{background:#282e37}
+html.dark .item .no.drag:hover{background:#202a40}
+html.dark .drag-ph{border:2px dashed #2f3d5d;background:#202a4066}
+html.dark .lockmsg{background:#423921;color:#f3d9a9}
+html.dark .prow .pst{box-shadow:0 0 0 3px #13110c}
+html.dark .prow.is-ready .pst{box-shadow:0 0 0 3px #0d120f}
+html.dark img.logo{box-shadow:3px 3px 8px #0e0f10,-3px -3px 8px var(--hi)}
+html.dark img.ava{box-shadow:0 0 0 2px #0f0f0f,2px 2px 6px var(--lo)}
+html.dark .rava .forced{color:#edce84}
+html.dark .btn.mic.on{box-shadow:0 0 0 3px #2ecc7155,4px 4px 10px #0e100f}
+html.dark .flag.warn{background:#423821;box-shadow:3px 3px 7px #12100d,-3px -3px 7px #0f0f0f}
+html.dark .warnchip{color:#f1d5a0;background:#423821}
+html.dark .paychip{background:#202a40}
+html.dark .paychip.faded{background:#282e37}
+html.dark .wch .tag{color:#f3d9a9;background:#423821}
+html.dark .ck.warn small{color:#f1ce9a}
+html.dark .xb:hover{background:#29313d}
+html.dark .pctpill.bad{color:#f1ce9a;background:#423821}
+html.dark .rt-r:hover{background:#28303b}
+html.dark .rt-r.tot{background:#282f39}
+html.dark .pt-r:hover,html.dark .pt-r.open{background:#28303b}
+html.dark .pt-list{background:#252d39}
+html.dark .wrow.need{box-shadow:var(--raise-sm),inset 0 0 0 1.5px #13100b}
+html.dark .blist.light .bi{background:#1d2a39;color:#b9c1cc}
+html.dark .blist.light .bi:hover{background:#1f2c3e}
+html.dark .pcard.w{background:linear-gradient(180deg,#3b311d,transparent 60%)}
+html.dark .pcard.g{background:linear-gradient(180deg,#213b2c,transparent 60%)}
+html.dark .pc-note{color:#f1ce9a}
+html.dark .rt-r.open{background:#28303b}
+html.dark .rt-r.sub{background:#1d2a39}
+html.dark .sf-w{background:#242c36}
+html.dark .sf-w:hover{background:#1f2c3e}
+html.dark .thumbs img{background:#262626}
+html.dark .docno{background:#202b3f}
+html.dark .cbanner{color:#e19f9b;background:#3f2320}
+html.dark .prow.cancel{background:#3a1d1d}
+html.dark .prow.cancel .pt,html.dark .prow.cancel .ps{color:#d7a7a4}
+html.dark .rt-r.cx{background:#3a1d1d}
+html.dark s.old{color:#dba19d}
+html.dark .chgwhy{color:#f1ce9a}
+html.dark .chgline{color:#f4ddb0;background:#3e351f}
+html.dark .chgline i{color:#e2d7c0}
+html.dark .btn.danger-l{color:#e19f9b}
+html.dark .mresize:hover{background:#28303b}
+html.dark .linkchip.fresh{color:#b2eccc}
+html.dark .xrow2:hover{background:#28303b}
+html.dark .lockbar{background:#242c36;color:#b9c1cc}
+html.dark .lockbar.open{background:#233c2d;color:#b3e4c8}
+html.dark .linebtn.attn{color:#e19f9b}
+html.dark .lbanner{background:linear-gradient(90deg,#39201d,#3b311d)}
+html.dark .lb-t b{color:#dfa7a3}
+html.dark .lb-t small{color:#cac1bd}
+html.dark .lb-go{color:#dfa7a3}
+html.dark .lhint{background:#1d2739;color:#b4c4dc}
+html.dark .lhint.ok{background:#233c2d;color:#b3e4c8}
+html.dark .lslim{background:linear-gradient(90deg,#1d2739,transparent 70%)}
+html.dark .lslim.attn{background:linear-gradient(90deg,#39201d,#3b311d)}
+html.dark .lslim.attn .lb-t2{color:#dfa7a3}
+html.dark .lslim.attn .lb-go2{color:#dfa7a3}
+html.dark .lslim.site{background:linear-gradient(90deg,#213c2b,#1f3628)}
+html.dark .lslim.site .lb-t2,html.dark .lslim.site .lb-go2{color:#b3e4c8}
+html.dark .lf-todo{color:#e19f9b;background:#3f2320}
+html.dark .lf-wait{color:#f1ce9a}
+html.dark .lfold.attn{background:linear-gradient(90deg,#39201d,#3b311d)}
+html.dark .ln-btn{background:#233e2d;color:#b3e4c8;border:1px solid #355843}
+html.dark .ln.todo:hover .ln-btn{background:#284533}
+html.dark .sitebtn{background:#233e2d;color:#b3e4c8;border:1px solid #355843}
+html.dark .sitebtn:hover{background:#284533}
+html.dark .dropz{border:2px dashed #3e4a5c;color:#b9c1cc;background:#1f2836}
+html.dark .dropz:hover,html.dark .dropz.over{background:#1e2a3c}
+html.dark .chk{background:#262626}
+html.dark .chk:hover{background:#1d2739}
+html.dark .av-r{background:#26262688}
+html.dark .advw{color:#f1ce9a}
+html.dark .secbar{background:linear-gradient(90deg,#1d293b,transparent)}
+html.dark .sb-c{background:#262626}
+html.dark .sb-c.own{color:#b8e8ce}
+html.dark .nb-c{background:#262626}
+html.dark .mysecs{background:#28303e}
+html.dark .srow.my{background:#2b3544}
+html.dark .srow.my.dn{background:#2e4035}
+html.dark .tagw{color:#f1ce9e;background:#403520}
+html.dark .memobtn.attn,html.dark .secbar .btn.attn{color:#e19f9b}
+html.dark .mm-b{background:#262626}
+html.dark .mm-r.new .mm-b{background:#1d2839}
+html.dark .archst{background:#3f4a5a}
+html.dark .sf-adv{background:#371e1b}
+html.dark .srow.my,html.dark .srow.my.dn{background:#2c343e;box-shadow:var(--raise-sm),inset 4px 0 0 #0e0f11}
+html.dark .srow.my:hover{background:#303742}
+html.dark .mysec-hint{background:#252d36}
+html.dark .prow,html.dark .prow.is-ready{box-shadow:2px 2px 6px #0e0f10b0,-2px -2px 6px #0f0f0fd0}
+html.dark .slc{color:#a8b8d3;background:#202c3e}
+html.dark .slc:hover{background:#233044}
+html.dark .xlc{color:#dbc4ad;background:#3d3124}
+html.dark .xlc.linkchip:hover{background:#453729}
+html.dark .lslim{box-shadow:2px 2px 6px #0e0f10b0,-2px -2px 6px #0f0f0fd0!important}
+html.dark .offc{border:1px dashed #394049}
+
+.srow{background:var(--card)!important;box-shadow:var(--cardsh)!important;border:1px solid var(--cardbd)}
+.srow:hover{box-shadow:var(--cardsh2)!important}
+
+
+/* 1.7.18 — oppoq fon, chiroyli yumshoq soyalar */
+:root{
+  --bg:#ffffff; --bg2:#f7f9fc; --line:#e6eaf0; --hi:#ffffff; --lo:#dfe4ec;
+  --card:#ffffff; --cardbd:#edf0f5;
+  --raise:0 1px 2px rgba(16,24,40,.05),0 6px 20px rgba(16,24,40,.08);
+  --raise-sm:0 1px 2px rgba(16,24,40,.06),0 3px 10px rgba(16,24,40,.07);
+  --inset:inset 0 1px 2px rgba(16,24,40,.06);
+  --cardsh:0 1px 2px rgba(16,24,40,.04),0 4px 14px rgba(16,24,40,.07);
+  --cardsh2:0 2px 4px rgba(16,24,40,.05),0 12px 28px rgba(16,24,40,.12)}
+input.inp,textarea.inp,select.inp{background:var(--bg2);border:1px solid var(--line)}
+input.inp:focus,textarea.inp:focus,select.inp:focus{background:var(--bg);border-color:#9dbbf2;box-shadow:0 0 0 3px #2f6fde22}
+.top{box-shadow:0 1px 0 var(--line),0 4px 14px rgba(16,24,40,.04)}
+.btn:hover{box-shadow:0 2px 4px rgba(16,24,40,.07),0 6px 16px rgba(16,24,40,.10)}
+.btn:active{box-shadow:var(--inset)}
+.btn.primary,.btn.green{box-shadow:0 2px 6px rgba(47,111,222,.25),0 6px 16px rgba(47,111,222,.18)}
+.btn.green{box-shadow:0 2px 6px rgba(31,157,85,.25),0 6px 16px rgba(31,157,85,.18)}
+.card,.modal{border:1px solid var(--cardbd)}
+
+/* ekspertga biriktirilgan chast — aniq ajralib turadi */
+.srow.my,.srow.my.dn{background:#eef4ff!important;border:1px solid #b9cff5!important;box-shadow:inset 4px 0 0 var(--accent),var(--cardsh)!important}
+.srow.my.dn{background:#edf8f1!important;border-color:#b5dfc4!important;box-shadow:inset 4px 0 0 var(--green),var(--cardsh)!important}
+.srow.my b{color:#1d4fae}
+.srow.my.dn b{color:#17703d}
+.mytag{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;color:#fff;background:var(--accent);border-radius:7px;padding:1px 8px;vertical-align:1px}
+.srow.my.dn .mytag{background:var(--green)}
+
+/* tungi rejim — biroz ochroq */
+html.dark{
+  --bg:#222a37; --bg2:#283141; --ink:#e8ecf3; --mute:#a5b0c2; --line:#3a4454;
+  --hi:#2d3646; --lo:#151a22; --card:#2a3341; --cardbd:rgba(255,255,255,.06);
+  --raise:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.3);
+  --raise-sm:0 1px 2px rgba(0,0,0,.3),0 3px 10px rgba(0,0,0,.28);
+  --inset:inset 0 1px 3px rgba(0,0,0,.35);
+  --cardsh:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.28);
+  --cardsh2:0 2px 4px rgba(0,0,0,.35),0 12px 28px rgba(0,0,0,.42)}
+html.dark .top{box-shadow:0 1px 0 var(--line),0 4px 14px rgba(0,0,0,.25)}
+html.dark .srow.my,html.dark .srow.my.dn{background:#2a3a56!important;border-color:#45639a!important}
+html.dark .srow.my.dn{background:#26402f!important;border-color:#3f7553!important}
+html.dark .srow.my b{color:#a9c6ff}
+html.dark .srow.my.dn b{color:#9be0b4}
+
+/* saytga yangi yuklangan ish — harakatlanuvchi chiziq (ko‘k) */
+.slc.new{position:relative}
+.slc.new::before{content:'';position:absolute;inset:-4px;border-radius:11px;border:1.5px solid #2f6fde;pointer-events:none;animation:lgather 1.6s ease-out infinite}
+.lslim.attn{position:relative;overflow:visible}
+.lslim.attn::before{content:'';position:absolute;inset:-4px;border-radius:16px;border:1.5px solid #2f6fde;pointer-events:none;animation:lgather 1.8s ease-out infinite}
+html.dark .slc.new::before,html.dark .lslim.attn::before{border-color:#79a6ff}
+
+
+/* 1.7.19 — «Ekspertiza Zaxira» uslubi: yumshoq bo‘rtma, yorug‘lik va soya */
+:root{
+  --bg:#e7ecf3; --bg2:#edf1f7; --line:#d3dae4; --hi:#ffffff; --lo:#c3cbd7;
+  --raise:6px 6px 14px var(--lo),-6px -6px 14px var(--hi);
+  --raise-sm:4px 4px 9px var(--lo),-4px -4px 9px var(--hi);
+  --inset:inset 3px 3px 7px var(--lo),inset -3px -3px 7px var(--hi);
+  --card:var(--bg); --cardbd:transparent;
+  --cardsh:6px 6px 14px var(--lo),-6px -6px 14px var(--hi);
+  --cardsh2:8px 8px 18px #b7c0ce,-8px -8px 18px var(--hi)}
+.plist{gap:16px!important}
+.slist{display:flex;flex-direction:column;gap:14px}
+.slist .srow{margin-bottom:0!important}
+.prow,.prow.is-ready,.srow,.lslim{border:0!important}
+.prow:hover,.srow:hover{transform:none}
+input.inp,textarea.inp,select.inp{background:var(--bg);border:0;box-shadow:var(--inset)}
+input.inp:focus,textarea.inp:focus,select.inp:focus{background:var(--bg);box-shadow:var(--inset),0 0 0 2px #2f6fde55}
+.top{box-shadow:0 6px 14px -8px var(--lo)}
+.btn{box-shadow:var(--raise-sm)}
+.btn:hover{box-shadow:5px 5px 11px var(--lo),-5px -5px 11px var(--hi)}
+.btn:active{box-shadow:var(--inset)}
+.btn.primary{background:linear-gradient(145deg,#4a86ee,var(--accent));box-shadow:4px 4px 10px #b4c1d8,-4px -4px 10px var(--hi)}
+.btn.green{box-shadow:4px 4px 10px #b4cdbf,-4px -4px 10px var(--hi)}
+.btn.ghost{box-shadow:none}
+.card,.modal{border:0}
+.srow.my,.srow.my.dn{border:0!important;box-shadow:inset 5px 0 0 var(--accent),var(--cardsh)!important;background:#e3ebf8!important}
+.srow.my.dn{box-shadow:inset 5px 0 0 var(--green),var(--cardsh)!important;background:#e2f1e8!important}
+html.dark input.inp,html.dark textarea.inp,html.dark select.inp{background:var(--bg2)}
+html.dark .top{box-shadow:0 1px 0 var(--line),0 4px 14px rgba(0,0,0,.25)}
+html.dark .btn:hover{box-shadow:0 2px 4px rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.35)}
+html.dark .btn.primary,html.dark .btn.green{box-shadow:0 3px 10px rgba(0,0,0,.35)}
+html.dark .srow.my,html.dark .srow.my.dn{background:#2a3a56!important}
+html.dark .srow.my.dn{background:#26402f!important}
+:root{--zamver:"1.7.19"}
