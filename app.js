@@ -243,9 +243,11 @@ async function doSync() {
     if (fresh.length) notifyNew(fresh);
     checkNudges();
     if (freshLines && mustConfirmLines()) notifyLines(freshLines);
-    if (freshMemos.length && DESKTOP && DESKTOP.notify && (document.hidden || !document.hasFocus())) {
+    if (freshMemos.length && (document.hidden || !document.hasFocus())) {
       const m = freshMemos[0]; const p = getDoc(m.data.projectId); const sec = getDoc(m.data.sectionId);
-      DESKTOP.notify(`✉ ${m.data.authorName || 'Eslatma'}${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''}`, `${p ? (p.data.short || p.data.name) : ''}${sec ? ' › ' + sec.data.name : ''}\n${String(m.data.text).slice(0, 140)}`, 'memo');
+      const tt = `✉ ${m.data.authorName || 'Eslatma'}${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''}`, bb = `${p ? (p.data.short || p.data.name) : ''}${sec ? ' › ' + sec.data.name : ''}\n${String(m.data.text).slice(0, 140)}`;
+      if (DESKTOP && DESKTOP.notify) DESKTOP.notify(tt, bb, 'memo');
+      else try { if ('Notification' in window && Notification.permission === 'granted') { const N = new Notification(tt, { body: bb, icon: 'icon.png', tag: 'memo' }); N.onclick = () => { window.focus(); openMemos(null); N.close(); }; } } catch (e) {}
     }
     if (freshMemos.length) { try { SND.play('ok'); } catch (e) {} toast(`✉ ${freshMemos[0].data.authorName || ''}: yangi eslatma${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''} — «${String(freshMemos[0].data.text).slice(0, 60)}»`, 8000); }
     if (changed && canRemark()) for (const p of docs('project')) { if (!!p.data.ready !== readyState(p).done) await reconcileReady(p); }
@@ -1452,7 +1454,8 @@ function checkNudges() {
     const st = readyState(p); const me = st.list.find(x => x.u && x.u.id === S.user.id); if (me && me.on) { seen[p.id] = n.at; ch = true; continue; }
     seen[p.id] = n.at; ch = true;
     toast(`🔔 ${n.by || 'Rahbar'}: «${String(p.data.short || p.data.name).slice(0, 50)}» ishiga zamechaniya bering`, 8000);
-    try { if ('Notification' in window && Notification.permission === 'granted') { const N = new Notification('Zamechaniya berish kerak', { body: `${p.data.short || p.data.name}\nEslatdi: ${n.by || 'Rahbar'}`, icon: 'icon.png', tag: 'nudge-' + p.id }); N.onclick = () => { try { DESKTOP && DESKTOP.focus && DESKTOP.focus(); window.focus(); } catch (e) {} go({ view: 'project', projectId: p.id, roundView: null }); }; } } catch (e) {}
+    // endi Rahbar eslatmasi «✉ eslatma» bo‘lib ham keladi — ikki marta bildirishnoma chiqmasin
+    try { if (false && 'Notification' in window && Notification.permission === 'granted') { const N = new Notification('Zamechaniya berish kerak', { body: `${p.data.short || p.data.name}\nEslatdi: ${n.by || 'Rahbar'}`, icon: 'icon.png', tag: 'nudge-' + p.id }); N.onclick = () => { try { DESKTOP && DESKTOP.focus && DESKTOP.focus(); window.focus(); } catch (e) {} go({ view: 'project', projectId: p.id, roundView: null }); }; } } catch (e) {}
   }
   if (ch) try { localStorage.setItem(nudgeKey(), JSON.stringify(seen)); } catch (e) {}
 }
@@ -2689,7 +2692,7 @@ document.addEventListener('click', async e => {
   else if (a === 'sa-unaccept') { await saSave(SM.sectionId, d => { d.owner = null; }); }
   else if (a === 'sa-none') { const v = el.dataset.v === '1'; const n = SM.round; await saSave(SM.sectionId, d => { if (v) d.none[n] = Date.now(); else delete d.none[n]; }); if (v) toast('∅ «Zamechaniya yo‘q» deb belgilandi'); }
   else if (a === 'memo-new') memoNew();
-  else if (a === 'memo-list') openMemos(el.dataset.s || null);
+  else if (a === 'memo-list') { askNotifyPermission(); openMemos(el.dataset.s || null); }
   else if (a === 'memo-go') { const ov = $('#mmov'); if (ov) ov.remove(); const pid = el.dataset.p, sid = el.dataset.s; if (SM) closeSection(); go({ view: 'project', projectId: pid, roundView: null }); if (sid) setTimeout(() => openSection(sid), 80); }
   else if (a === 'memo-del') { const d = getDoc(id); if (d && d.data.userId === S.user.id && await confirmBox('Eslatma o‘chirilsinmi?', 'O‘chirish', true)) { await saveDoc('memo', id, d.data, true); const ov = $('#mmov'); if (ov && ov._draw) ov._draw(); render(); scheduleSync(300); } }
   else if (a === 'nb-form') { S.nbForm = !S.nbForm; refreshSectionModal(); if (S.nbForm) setTimeout(() => $('#nbCode') && $('#nbCode').focus(), 30); }
