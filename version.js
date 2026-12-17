@@ -1,1 +1,1 @@
-window.ZAM_VERSION = '1.7.11';
+window.ZAM_VERSION = '1.7.13';

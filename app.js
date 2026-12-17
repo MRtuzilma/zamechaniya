@@ -1061,7 +1061,7 @@ async function makeWord(n) {
 // ---------- admin ----------
 function viewAdmin() {
   const t = S.adminTab;
-  const tabs = [['experts', '👥 Ekspertlar'], ['tpls', '📚 Zamechaniyalar bazasi'], ['sections', '🧩 Bo‘limlar'], ['org', '🏢 Tashkilot']];
+  const tabs = [['experts', '👥 Ekspertlar'], ['tpls', '📚 Zamechaniyalar bazasi'], ['sections', '🧩 Bo‘limlar'], ['org', '🏢 Tashkilot'], ['trash', '🗑 O‘chirilganlar']];
   let body = '';
   if (t === 'experts') body = `
     <div class="card"><h2>Yangi ekspert qo‘shish</h2>
@@ -1123,6 +1123,7 @@ function viewAdmin() {
     <table class="tb">${sections().map((s, i, a) => `<tr class="r"><td style="width:40px">${i + 1}</td><td><b>${esc(s.data.name)}</b> <span class="muted small">· ${docs('template').filter(t => t.data.sectionId === s.id).length} ta namuna</span></td>
       <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-act="sec-up" data-id="${esc(s.id)}" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-act="sec-down" data-id="${esc(s.id)}" ${i < a.length - 1 ? '' : 'disabled'}>↓</button>
       <button class="btn sm" data-act="sec-rename" data-id="${esc(s.id)}">✏️</button><button class="btn sm red" data-act="sec-del" data-id="${esc(s.id)}">🗑</button></td></tr>`).join('')}</table>`;
+  if (t === 'trash') body = trashHtml();
   if (t === 'org') { const st = settings(); body = `<div class="card"><form id="orgForm">
     <label class="fl">Tashkilot nomi (Word sarlavhasi)</label><input class="inp" name="company" value="${esc(st.company || '')}">
     <label class="fl">Manzil, telefon, STIR</label><textarea class="inp" name="address" style="min-height:60px">${esc(st.address || '')}</textarea>
@@ -2106,6 +2107,17 @@ function viewWriter() {
   </main>`;
 }
 
+// ================= O'CHIRILGAN ISHLAR (admin): to'liq nusxasi zaxira kompyuterda, qaytarish ham o'sha yerdan =================
+const trashList = () => [...S.docs.values()].filter(d => d.kind === 'project' && d.deleted && d.data).sort((a, b) => (b.data.deletedAt || b.updatedAt || 0) - (a.data.deletedAt || a.updatedAt || 0));
+function trashHtml() {
+  const list = trashList(); const cnt = {};
+  for (const it of docs('item')) cnt[it.data.projectId] = (cnt[it.data.projectId] || 0) + 1;
+  return `<div class="card"><h2>O‘chirilgan ishlar (${list.length})</h2><div class="small muted">O‘chirilgan ish zaxira kompyuterda to‘liq saqlanadi, bulutda faqat nomi qoladi. Qaytarish: ofisdagi «Ekspertiza Zaxira» dasturi → «O‘chirilgan ishlar» → admin login va paroli.</div></div>
+    <div class="ulist" style="margin-top:18px">${list.map(d => `<div class="ucard">
+      <div class="row wrap" style="gap:8px"><b class="grow" style="overflow-wrap:anywhere">${d.data.number ? '№' + esc(d.data.number) + ' ' : ''}${esc(d.data.name || 'Nomsiz ish')}</b><span class="pill ${d.data._purged ? 'on' : ''}">${d.data._purged ? 'Faqat zaxirada' : 'Zaxirani kutmoqda'}</span></div>
+      <div class="small muted" style="margin-top:8px;overflow-wrap:anywhere">${d.data.customer ? esc(d.data.customer) + ' · ' : ''}${d.data._purged ? '' : (cnt[d.id] || 0) + ' ta zamechaniya · '}o‘chirilgan: ${fmtDate(d.data.deletedAt || d.updatedAt)}${d.data.createdByName ? ' · yaratgan: ' + esc(d.data.createdByName) : ''}</div></div>`).join('') || '<div class="muted">O‘chirilgan ish yo‘q.</div>'}</div>`;
+}
+
 // ================= ZAXIRA KOMPYUTER holati (admin) =================
 async function loadBkUsage() { try { S.bkUsage = { t: Date.now(), ...(await trpc('zam_bk_usage', {})) }; if (S.view === 'admin' && S.adminTab === 'org') softRender(); } catch (e) { S.bkUsage = { t: Date.now(), err: e.message }; } }
 function bkCardHtml() {
@@ -2685,7 +2697,7 @@ document.addEventListener('click', async e => {
   else if (a === 'delete-project') {
     const p = getDoc(S.projectId);
     if (!canDeleteProject(p)) return toast('Bu loyihani faqat admin o‘chira oladi');
-    if (await confirmBox('Loyiha va undagi barcha zamechaniyalar o‘chirilsinmi?', 'O‘chirish', true)) { await saveDoc('project', p.id, p.data, true); S.view = 'projects'; render(); }
+    if (await confirmBox('Ish va undagi zamechaniyalar o‘chirilsinmi? To‘liq nusxasi zaxira kompyuterda qoladi, uni faqat admin qaytara oladi.', 'O‘chirish', true)) { await saveDoc('project', p.id, p.data, true); S.view = 'projects'; render(); }
   }
   // bo'lim oynasi
   else if (a === 'sm-close') { const t = $('#newText'); if (t && t.value.trim() && !await confirmBox('Yozilgan matn qo‘shilmagan. Yopilsinmi?', 'Yopish')) return; closeSection(); }
