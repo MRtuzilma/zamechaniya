@@ -246,7 +246,7 @@ async function doSync() {
     if (freshMemos.length && (document.hidden || !document.hasFocus())) {
       const m = freshMemos[0]; const p = getDoc(m.data.projectId); const sec = getDoc(m.data.sectionId);
       const tt = `✉ ${m.data.authorName || 'Eslatma'}${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''}`, bb = `${p ? (p.data.short || p.data.name) : ''}${sec ? ' › ' + sec.data.name : ''}\n${String(m.data.text).slice(0, 140)}`;
-      if (DESKTOP && DESKTOP.notify) DESKTOP.notify(tt, bb, 'memo');
+      if (DESKTOP && DESKTOP.notify) DESKTOP.notify(ALF.on() ? ALF.conv(tt) : tt, ALF.on() ? ALF.conv(bb) : bb, 'memo');
       else try { if ('Notification' in window && Notification.permission === 'granted') { const N = new Notification(tt, { body: bb, icon: 'icon.png', tag: 'memo' }); N.onclick = () => { window.focus(); openMemos(null); N.close(); }; } } catch (e) {}
     }
     if (freshMemos.length) { try { SND.play('ok'); } catch (e) {} toast(`✉ ${freshMemos[0].data.authorName || ''}: yangi eslatma${freshMemos.length > 1 ? ` (+${freshMemos.length - 1})` : ''} — «${String(freshMemos[0].data.text).slice(0, 60)}»`, 8000); }
@@ -459,6 +459,7 @@ function topBar() {
     ${u && canSeeLines() ? (n => `<button class="btn linebtn ${S.view === 'lines' ? 'primary' : ''} ${n ? 'attn' : ''}" data-act="go-lines" title="${n ? 'Ko‘rib tasdiqlashingiz kerak bo‘lgan ' + n + ' ta yangi liniya ishi bor' : 'Liniya ishlari'}">🔗<span class="lbl">Liniya ishlari</span>${n ? `<b class="lbadge">${n}</b>` : ''}</button>`)(myUnseenLines().length) : ''}
     ${u && canAssign() && (isMgr() || adminLead()) ? `<button class="btn ${S.view === 'secdef' ? 'primary' : ''}" data-act="go-secdef" title="Chastlar bo‘yicha ekspertlar (yangi ishlarga avtomatik)">🧩<span class="lbl">Chastlar</span></button>` : ''}
     ${u && canSeeFin() ? `<button class="btn ${S.view === 'report' ? 'primary' : ''}" data-act="go-report" title="Hisobot (yana bossangiz — ishlar ro‘yxati)">📊<span class="lbl">Hisobot</span></button>` : ''}
+    ${u && u.role === 'admin' ? `<button class="btn alfbtn nolat ${ALF.on() ? 'on' : ''}" data-act="alifbo" title="${ALF.on() ? 'Hozir: yangi alifbo (Ö, Ğ, Ş, Ç). Bosilsa — amaldagi alifboga qaytariladi' : 'Hozir: amaldagi alifbo (oʻ, gʻ, sh, ch). Bosilsa — yangi alifboga o‘tkaziladi'}"><b class="alfic">${ALF.on() ? 'Öğ' : 'Oʻ'}</b><span class="lbl">${ALF.on() ? 'Yangi alifbo' : 'Amaldagi alifbo'}</span></button>` : ''}
     ${u && u.role === 'admin' ? `<div class="modesw" title="Admin ko‘rinishi"><button class="${adminLead() ? '' : 'on'}" data-act="admin-mode" data-m="exp" title="Ekspert tomoni: zamechaniyalar">📝<span class="lbl"> Ekspert</span></button><button class="${adminLead() ? 'on' : ''}" data-act="admin-mode" data-m="lead" title="Boshqaruv tomoni: pul, to‘lovlar, hisobot">🏢<span class="lbl"> Boshqaruv</span></button></div>` : ''}
     ${u && isLead() ? `<button class="btn ${['staff', 'pays'].includes(S.view) ? 'primary' : ''}" data-act="dock-staff" title="Xodimlar va to‘lovlar">👥<span class="lbl">Xodimlar</span></button>` : ''}
     ${u ? `<div class="tmore ${S.moreOpen ? 'open' : ''}"><button class="btn icon-btn tm-toggle" data-act="more" title="Yana">⋯</button><div class="tm-items">
@@ -678,8 +679,10 @@ async function publicDownload(id) {
       const sg = (b.signs || []).find(x => x.userId === u.id);
       return { shortName: u.shortName, signed: !!(sg && sg.signed), signature: sigFromDataUrl(u.signature, u.signatureW, u.signatureH) };
     });
-    const blob = await DocxGen.build(window.docx, { settings: b.settings || {}, project: b.project, round: { n: b.n, comment: b.round ? b.round.comment : '' }, items, experts });
-    downloadBlob(blob, DocxGen.fileName(b.project, b.n));
+    let dx = { settings: b.settings || {}, project: b.project, round: { n: b.n, comment: b.round ? b.round.comment : '' }, items, experts };
+    if ((b.settings || {}).alifbo === 'yangi') dx = ALF.deep(dx);
+    const blob = await DocxGen.build(window.docx, dx);
+    downloadBlob(blob, DocxGen.fileName(dx.project, b.n));
   } catch (e) { toast('⚠️ ' + e.message, 4000); }
 }
 function sigFromDataUrl(s, w, h) { const m = /^data:([^;]+);base64,(.*)$/.exec(s || ''); return m ? { data: b64ToBytes(m[2]), w, h, type: m[1].includes('png') ? 'png' : 'jpg' } : null; }
@@ -952,10 +955,10 @@ function openSection(sectionId, fromHistory) {
   SM = { sectionId, pending: [], allTpl: false, q: '', editing: null, round: n, readOnly: n !== cur };
   const ov = modal(`<div id="sm"></div><div class="mresize" title="Tortib oynani kattalashtiring / kichraytiring">⋯</div>`, 'wide');
   ov.id = 'smov';
-  const md = ov.querySelector('.modal'); try { const h = +localStorage.getItem('zamSmH'); if (h > 300) md.style.height = Math.min(h, innerHeight * 0.97) + 'px'; } catch (e) {}
+  const md = ov.querySelector('.modal'); try { const h = +localStorage.getItem('zamSmH'); if (h > 300) md.style.height = Math.min(h, innerHeight - 40) + 'px'; } catch (e) {}
   ov.querySelector('.mresize').addEventListener('pointerdown', e => {
     e.preventDefault(); const y0 = e.clientY, h0 = md.getBoundingClientRect().height; const top0 = md.getBoundingClientRect().top;
-    const mv = ev => { const h = Math.max(320, Math.min(innerHeight - 8, h0 + (ev.clientY - y0) * (top0 > 10 ? 2 : 1))); md.style.height = h + 'px'; };
+    const mv = ev => { const h = Math.max(320, Math.min(innerHeight - 40, h0 + (ev.clientY - y0) * (top0 > 10 ? 2 : 1))); md.style.height = h + 'px'; };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); try { localStorage.setItem('zamSmH', Math.round(md.getBoundingClientRect().height)); } catch (e) {} };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   });
@@ -1077,8 +1080,10 @@ async function makeWord(n) {
       return { shortName: u.shortName, signed: !!(sg && sg.data.signed), signature: sigFromDataUrl(u.signature, u.signatureW, u.signatureH) };
     });
     const rd = roundDoc(p.id, n);
-    const blob = await DocxGen.build(window.docx, { settings: settings(), project: p.data, round: { n, comment: rd ? rd.data.comment : '' }, items, experts });
-    downloadBlob(blob, DocxGen.fileName(p.data, n));
+    let dx = { settings: settings(), project: p.data, round: { n, comment: rd ? rd.data.comment : '' }, items, experts };
+    if (ALF.on()) dx = ALF.deep(dx);
+    const blob = await DocxGen.build(window.docx, dx);
+    downloadBlob(blob, DocxGen.fileName(dx.project, n));
   } catch (e) { console.error(e); toast('⚠️ Word yasashda xato: ' + e.message, 5000); }
 }
 
@@ -1830,7 +1835,7 @@ function reportPdfHtml() {
 async function exportReportPdf() {
   const html = reportPdfHtml(); const name = `Hisobot ${todayStr()}.pdf`;
   if (DESKTOP && DESKTOP.htmlPdf) {   // Windows dasturi: to'g'ridan-to'g'ri PDF fayl
-    try { toast('PDF tayyorlanmoqda…'); const b = await DESKTOP.htmlPdf(html, true);
+    try { toast('PDF tayyorlanmoqda…'); const b = await DESKTOP.htmlPdf(ALF.on() ? ALF.html(html) : html, true);
       if (DESKTOP.saveDownload) { const f = await DESKTOP.saveDownload(name, b); toast('📄 PDF saqlandi: ' + f, 6000); } else downloadBlob(new Blob([b], { type: 'application/pdf' }), name); return; } catch (e) { console.warn(e); }
   }
   // Brauzer va telefon: chop etish oynasi — «PDF sifatida saqlash» ni tanlang
@@ -2646,6 +2651,7 @@ document.addEventListener('click', async e => {
   else if (a === 'sum-edit') editSumChange();
   else if (a === 'zoom' && el.dataset.d) { setZoom(+el.dataset.d); }
   else if (a === 'theme') { setTheme(!isDark()); }
+  else if (a === 'alifbo') { toggleAlifbo(); }
   else if (a === 'more') { S.moreOpen = !S.moreOpen; render(); placeMore(); }
   else if (a === 'open-link') { e.stopPropagation(); openLink(id); }
   else if (a === 'go-lines') { if (S.view === 'lines') go({ view: 'projects', projectId: null }); else go({ view: 'lines', lineFlt: null, lineLim: null }); }
@@ -2948,4 +2954,95 @@ if (DESKTOP) {
   if (sess && sess.token) { S.token = sess.token; S.user = sess.user; await afterLogin(); }
   else render();
 })();
+// ================= Yangi o'zbek alifbosi (O'RQ-1184): Oʻ→Ö, Gʻ→Ğ, Sh→Ş, Ch→Ç; «ng» o'zgarmaydi =================
+// Bazadagi matnlar o'zgartirilmaydi: admin «Yangi alifbo» ni yoqsa, butun ilova va Word/PDF xulosalar yangi alifboda
+// ko'rsatiladi va chiqariladi. «Amaldagi alifbo» ga qaytarilsa — hammasi avvalgidek.
+const ALF = (() => {
+  const AP = "ʻ‘'`’ʼ";
+  const isL = c => !!c && /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/.test(c);
+  const isUp = c => !!c && c !== c.toLowerCase() && c === c.toUpperCase();
+  function tr(t) {
+    let out = '';
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i], n = t[i + 1], lc = c.toLowerCase();
+      if ((lc === 'o' || lc === 'g') && n && AP.includes(n)) {
+        const strong = n === 'ʻ' || n === '‘';
+        // «oʻ» har doim harf oldidan keladi; «gʻ» so'z oxirida ham bo'ladi (bogʻ, togʻ). Yopuvchi qo'shtirnoq ('Bino') — tegilmaydi
+        if (strong || isL(t[i + 2]) || (lc === 'g' && isL(t[i - 1]))) {
+          out += lc === 'o' ? (isUp(c) ? 'Ö' : 'ö') : (isUp(c) ? 'Ğ' : 'ğ'); i++; continue;
+        }
+      }
+      if ((lc === 's' || lc === 'c') && (n === 'h' || n === 'H')) {
+        out += lc === 's' ? (isUp(c) ? 'Ş' : 'ş') : (isUp(c) ? 'Ç' : 'ç'); i++; continue;
+      }
+      out += c;
+    }
+    return out;
+  }
+  // Havola, e-pochta va fayl nomlari o'zgartirilmaydi
+  const RAW = /:\/\/|www\.|@|\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|zip|rar|7z|dwg|dxf|txt|exe|js|css|html?)\b/i;
+  function conv(s) {
+    if (typeof s !== 'string' || !s || !/[oOgGsScC]/.test(s)) return s;
+    if (!RAW.test(s)) return tr(s);
+    return s.split(/(\s+)/).map(tok => RAW.test(tok) ? tok : tr(tok)).join('');
+  }
+  const mode = () => (settings().alifbo === 'yangi' ? 'yangi' : 'amaldagi');
+  const on = () => mode() === 'yangi';
+  // Word/PDF uchun: ichma-ich obyektdagi matnlar (rasm, imzo, id va havolalar bundan mustasno)
+  const SKIPK = /^(id|.*Id|ids|signature.*|data|images?|src|url|link|email|login|phone|mime|type|logo|w|h|createdBy|updatedBy|userId|role)$/;
+  function deep(v, k) {
+    if (typeof v === 'string') return k && SKIPK.test(k) ? v : conv(v);
+    if (Array.isArray(v)) return v.map(x => deep(x, k && /^(experts|items|lines|rows)$/.test(k) ? '' : k));
+    if (v && Object.getPrototypeOf(v) === Object.prototype) { const o = {}; for (const [kk, vv] of Object.entries(v)) o[kk] = SKIPK.test(kk) && typeof vv !== 'object' ? vv : deep(vv, kk); return o; }
+    return v;
+  }
+  const html = h => typeof h === 'string' ? h.replace(/>([^<]+)</g, (m, t) => '>' + conv(t) + '<') : h;
+  // ---- ekrandagi yozuvlar ----
+  const SKIPTAG = /^(SCRIPT|STYLE|INPUT|SELECT|CODE|PRE|NOSCRIPT)$/;
+  const ATTRS = ['title', 'placeholder', 'aria-label'];
+  const bad = el => !el || SKIPTAG.test(el.tagName) || el.isContentEditable || (el.classList && el.classList.contains('nolat'));
+  function text(n) { const v = n.nodeValue, c = conv(v); if (c !== v) n.nodeValue = c; }
+  function el(e) { for (const a of ATTRS) { const v = e.getAttribute && e.getAttribute(a); if (v) { const c = conv(v); if (c !== v) e.setAttribute(a, c); } } }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (!bad(root.parentElement) && !(root.parentElement && root.parentElement.closest('.nolat'))) text(root); return; }
+    if (root.nodeType !== 1 || bad(root) || root.closest('.nolat')) return;
+    el(root);
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeType === 1 && bad(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) n.nodeType === 3 ? text(n) : el(n);
+  }
+  let mo = null, cur = null;
+  function apply() {
+    const m = mode(); if (m === cur) return; const was = cur; cur = m;
+    document.documentElement.dataset.alifbo = m;
+    if (m === 'yangi') {
+      walk(document.body); document.title = conv(document.title);
+      mo = mo || new MutationObserver(recs => {
+        for (const r of recs) {
+          if (r.type === 'characterData') { if (!bad(r.target.parentElement)) text(r.target); }
+          else if (r.type === 'attributes') { if (!bad(r.target)) el(r.target); }
+          else for (const n of r.addedNodes) walk(n);
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    } else {
+      if (mo) mo.disconnect();
+      if (was === 'yangi') { try { render(); if (typeof SM !== 'undefined' && SM) refreshSectionModal(true); } catch (e) {} }
+    }
+  }
+  return { conv, deep, html, on, mode, apply };
+})();
+// sozlama boshqa kompyuterdan o'zgarsa ham darhol qo'llanadi
+setInterval(() => { try { ALF.apply(); } catch (e) {} }, 1000);
+async function toggleAlifbo() {
+  if (!S.user || S.user.role !== 'admin') return;
+  const toNew = !ALF.on();
+  const ok = await confirmBox(toNew
+    ? 'Yangi alifboga o‘tkazilsinmi? (Ö ö, Ğ ğ, Ş ş, Ç ç) — barcha xodimlarda ilova yozuvlari va Word xulosalar yangi alifboda bo‘ladi. Bazadagi matnlar o‘zgarmaydi, istalgan vaqtda qaytarish mumkin.'
+    : 'Amaldagi alifboga (oʻ, gʻ, sh, ch) qaytarilsinmi? Barcha xodimlarda avvalgi yozuv tiklanadi.', toNew ? 'Ha, yangi alifbo' : 'Ha, amaldagi alifbo');
+  if (!ok) return;
+  await saveDoc('settings', 'settings', { ...settings(), alifbo: toNew ? 'yangi' : 'amaldagi' });
+  ALF.apply(); render();
+  toast(toNew ? 'Yangi alifbo yoqildi' : 'Amaldagi alifbo tiklandi', 3500);
+}
 })();

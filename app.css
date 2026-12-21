@@ -1380,4 +1380,13 @@ html.dark .mm-b{background:var(--card)}
 
 .top.fit4{flex-wrap:wrap;row-gap:8px;justify-content:flex-end}
 .top.fit4 .grow{display:none}
-:root{--zamver:"1.7.21"}
+
+
+/* 1.7.22: oyna Windows oynasidan chiqib ketmaydi — balandlik har doim oyna ichida */
+.ov>.modal{max-height:calc(100vh - 40px)}
+.modal.wide{height:min(860px,calc(100vh - 40px))}
+@media(max-width:760px){.ov>.modal{max-height:100vh}.modal.wide{height:100vh}}
+/* yangi alifbo tugmasi (faqat admin) */
+.alfbtn .alfic{font-size:15px;letter-spacing:-.5px}
+.alfbtn.on{color:var(--accent)}
+:root{--zamver:"1.7.22"}
