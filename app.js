@@ -467,6 +467,7 @@ function topBar() {
       <span class="zoomctl" title="Yozuv o‘lchami"><button class="btn icon-btn" data-act="zoom" data-d="-1" title="Yozuvni kichraytirish" ${S.zoom <= ZOOMS[0] ? 'disabled' : ''}>A−</button><span class="zv">${Math.round(S.zoom * 100)}%</span><button class="btn icon-btn" data-act="zoom" data-d="1" title="Yozuvni kattalashtirish" ${S.zoom >= ZOOMS[ZOOMS.length - 1] ? 'disabled' : ''}>A+</button></span>
       <button class="btn icon-btn snd-btn" data-act="sound" title="${SND.on ? 'Tovushlar yoqilgan — o‘chirish' : 'Tovushlar o‘chirilgan — yoqish'}">${SND.on ? '🔊' : '🔇'}<span class="tm-l">${SND.on ? 'Ovozni o‘chirish' : 'Ovozni yoqish'}</span></button>
       <button class="btn icon-btn th-btn" data-act="theme" title="${isDark() ? 'Kunduzgi rejim' : 'Tungi rejim'}">${isDark() ? '☀️' : '🌙'}<span class="tm-l">${isDark() ? 'Kunduzgi rejim' : 'Tungi rejim'}</span></button>
+      ${canAddStaff() ? `<button class="btn ${S.view === 'people' ? 'primary' : ''}" data-act="go-people" title="Xodim qo‘shish">👥<span class="lbl">Xodimlar</span></button>` : ''}
       ${u.role === 'admin' ? `<button class="btn" data-act="go-admin" title="Admin">⚙️<span class="lbl">Admin</span><span class="tm-l">Admin panel</span></button>` : ''}
     </div></div>` : ''}
     ${u ? `<div class="user-chip" data-act="profile" title="${esc(u.fullName || u.shortName)} — ${esc(roleName(u.role))}">${avaHtml(userById(u.id) || u, 30)}<span class="uc"><b>${esc(u.shortName)}</b><small>${esc(roleName(u.role))}</small></span></div>
@@ -480,6 +481,10 @@ function topBar() {
 // ================= lavozimlar va huquqlar =================
 const ROLES = { admin: 'Admin', rais: 'Ta’sischi', bosh: 'Bosh ekspert', expert: 'Ekspert', mutaxassis: 'Mutaxassis', hisobchi: 'Rahbar', boshqaruvchi: 'Boshqaruvchi', xulosachi: 'Xulosa yozuvchi' };
 const roleName = r => ROLES[r] || 'Ekspert';
+// Xodim qo'shish huquqi: admin yoki admin huquq bergan Rahbar/Boshqaruvchi (o'z ro'yxatida admin ko'rinmaydi)
+const STAFF_ROLES = ['bosh', 'expert', 'mutaxassis', 'xulosachi'];
+const canAddStaff = () => !!S.user && ['hisobchi', 'boshqaruvchi'].includes(ROLE()) && !!(userById(S.user.id) || S.user).canAddUsers;
+const staffRoleOptions = () => STAFF_ROLES.map(k => `<option value="${k}" ${k === 'expert' ? 'selected' : ''}>${ROLES[k]}</option>`).join('');
 const roleOptions = sel => Object.entries(ROLES).filter(([k]) => k !== 'admin' || sel === 'admin').map(([k, v]) => `<option value="${k}" ${k === (sel || 'expert') ? 'selected' : ''}>${v}</option>`).join('');
 const ROLE = () => (S.user && S.user.role) || 'expert';
 const canRemark = (r = ROLE()) => ['admin', 'bosh', 'expert', 'mutaxassis'].includes(r);   // zamechaniya beradi
@@ -566,6 +571,7 @@ function render() {
   else if (S.view === 'staff') root.innerHTML = topBar() + viewStaff();
   else if (S.view === 'pays') root.innerHTML = topBar() + viewPays();
   else if (S.view === 'lines') root.innerHTML = topBar() + viewLines();
+  else if (S.view === 'people') root.innerHTML = topBar() + (canAddStaff() ? viewPeople() : viewProjects());
   else if (S.view === 'writer') root.innerHTML = topBar() + viewWriter();
   else if (S.view === 'secdef') root.innerHTML = topBar() + (canAssign() ? viewSecDef() : viewProjects());
   updateCloud(); updatePresence(); hydrateImages(); fitTop();
@@ -1110,6 +1116,8 @@ function viewAdmin() {
         <span class="muted">Login</span><span><b>${esc(u.login)}</b></span>
         <span class="muted">Parol</span><span>${u.password ? `<b class="pw" data-pw="${esc(u.password)}">••••••</b> <button class="btn ghost sm" data-act="pw-show" title="Ko‘rsatish">👁</button>` : '<span class="muted small">noma’lum — yangisini qo‘ying</span>'}</span>
       </div>
+      ${['hisobchi', 'boshqaruvchi'].includes(u.role) ? `<label class="grantchk" title="Belgilansa — bu xodim yangi ekspert, bosh ekspert, mutaxassis va xulosa yozuvchilarni qo‘sha oladi. Admin hisobini ko‘rmaydi.">
+        <input type="checkbox" data-act="u-grant" data-id="${esc(u.id)}" ${u.canAddUsers ? 'checked' : ''}> <span>👥 Xodim qo‘shish huquqi</span></label>` : ''}
       <div class="row wrap" style="gap:8px;margin-top:10px">
         <button class="btn sm" data-act="u-edit" data-id="${esc(u.id)}">✏️ Tahrirlash</button>
         ${u.id !== S.user.id ? `<button class="btn sm" data-act="u-toggle" data-id="${esc(u.id)}">${u.active ? '⛔ Bloklash' : '✅ Faollashtirish'}</button>
@@ -1408,7 +1416,8 @@ async function undoSumChange() {
 const linkKey = () => 'linkSeen:' + (S.user ? S.user.id : '');
 const linkSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(linkKey()) || '[]')); } catch (e) { return new Set(); } };
 const linkTag = p => p.id + '|' + (p.data.accepted && p.data.accepted.url || '');
-const linkFresh = p => !!(p.data.accepted && p.data.accepted.url) && !canEditFin() && !linkSeen().has(linkTag(p));
+// saytga yuklangan ishni ochib ko'rish — faqat ekspert va bosh ekspert uchun majburiy (mutaxassisga emas)
+const linkFresh = p => !!(p.data.accepted && p.data.accepted.url) && !canEditFin() && ROLE() !== 'mutaxassis' && !linkSeen().has(linkTag(p));
 function openLink(pid) {
   const p = getDoc(pid); if (!p || !p.data.accepted || !p.data.accepted.url) { toast('Sayt havolasi hali kiritilmagan'); return; }
   let url = p.data.accepted.url.trim(); if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
@@ -2489,9 +2498,11 @@ function memoBtnHtml() {
 
 // ================= LINIYA ISHLARI =================
 // Rahbar/Boshqaruvchi havolalarni yuklaydi; har bir ekspert har birini ochib «ko'rdim» deb tasdiqlaydi
-const mustConfirmLines = (u = S.user) => !!u && isRemarker(userById(u.id) || u);
+// liniya ishlari faqat ekspert va bosh ekspertlarga (mutaxassislarga emas)
+const isLineUser = u => !!u && u.active !== false && ['bosh', 'expert'].includes(u.role);
+const mustConfirmLines = (u = S.user) => !!u && isLineUser(userById(u.id) || u);
 // qaysi ekspertlar ko'rishi kerak: Rahbar belgilaganlar (eski ishlarda — hamma ekspert)
-const lineReq = l => { const ids = l.data.experts; return S.users.filter(u => isRemarker(u) && (!Array.isArray(ids) || ids.includes(u.id))); };
+const lineReq = l => { const ids = l.data.experts; return S.users.filter(u => isLineUser(u) && (!Array.isArray(ids) || ids.includes(u.id))); };
 const lineForMe = l => !mustConfirmLines() || lineReq(l).some(u => u.id === S.user.id);
 const canSeeLines = () => !!S.user && (canEditFin() || ROLE() === 'rais' || docs('line').some(lineForMe) && mustConfirmLines());
 const lineDocs = () => docs('line').sort((a, b) => (b.data.bat || b.data.at || 0) - (a.data.bat || a.data.at || 0) || (a.data.at || 0) - (b.data.at || 0));
@@ -2579,7 +2590,7 @@ const LSEL_KEY = 'zamLineExperts';
 function lineSel() { if (S.lineSel) return S.lineSel; try { const v = JSON.parse(localStorage.getItem(LSEL_KEY) || 'null'); if (Array.isArray(v)) return (S.lineSel = v.filter(id => userById(id))); } catch (e) {} return (S.lineSel = []); }
 function lineParse(txt) { return String(txt || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 200).map(x => { const m = x.split(/\s*[|\t]\s*/); const url = (m.length > 1 ? m[m.length - 1] : m[0]).trim(); const title = m.length > 1 ? m.slice(0, -1).join(' ').trim() : ''; return { title, url }; }).filter(x => x.url); }
 function lineAddPanel() {
-  const sel = new Set(lineSel()); const ex = S.users.filter(isRemarker);
+  const sel = new Set(lineSel()); const ex = S.users.filter(isLineUser);
   return `<section class="card laddp">
     <div class="la-h"><b>＋ Yangi liniya ishlari</b><small class="muted">har qatorga bitta: havola yoki <b>Nomi | havola</b> (200 tagacha)</small></div>
     <textarea class="inp" id="lnBulk" placeholder="Toshkent sh., 10-kV liniya | https://new-ekspertiza.mc.uz/obj/101&#10;https://new-ekspertiza.mc.uz/obj/102">${esc(S.lineDraft || '')}</textarea>
@@ -2617,6 +2628,8 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'save-now') { await syncAll(); await loadUsers(); await loadMyPay(); render(); const pend = S.outboxCount + S.imgOutCount; toast(!S.online ? '📴 Internet yo‘q — ish kompyuterda saqlandi, internet ulanganda yuklanadi' : pend ? `🕓 ${pend} ta o‘zgarish hali yuklanmoqda…` : '✅ Hammasi bulutga saqlandi', 4000); }
   else if (a === 'profile') openProfile();
+  else if (a === 'go-people') { go({ view: 'people' }); loadUsers().then(render); }
+  else if (a === 'u-grant') { e.preventDefault(); grantStaff(id); }
   else if (a === 'go-admin') { go({ view: 'admin' }); loadUsers().then(render); }
   else if (a === 'admin-tab') go({ view: 'admin', adminTab: el.dataset.t });
   else if (a === 'back') go({ view: 'projects', projectId: null, roundView: null });
@@ -2819,7 +2832,7 @@ document.addEventListener('submit', async e => {
   if (e.target.id === 'userForm') {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
     if (!f.shortName) { const parts = f.fullName.trim().split(/\s+/); f.shortName = parts[0] + (parts[1] ? '.' + parts[1][0].toUpperCase() + '.' : ''); }
-    try { await trpc('zam_user_create', { p_login: f.login, p_password: f.password, p_full_name: f.fullName, p_short_name: f.shortName, p_role: f.role }); live.send('users'); await loadUsers(); render(); toast('Ekspert qo‘shildi: ' + f.login); } catch (er) { toast('⚠️ ' + er.message); }
+    try { await trpc('zam_user_create', { p_login: f.login, p_password: f.password, p_full_name: f.fullName, p_short_name: f.shortName, p_role: f.role }); live.send('users'); await loadUsers(); render(); toast('Xodim qo‘shildi: ' + f.login); } catch (er) { toast('⚠️ ' + er.message); }
   }
   if (e.target.id === 'tplForm') { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (!f.text.trim()) return; await saveDoc('template', nid('t'), { sectionId: f.sectionId, text: f.text.trim(), authorId: S.user.id, authorName: S.user.shortName, createdAt: Date.now(), uses: 0 }); S.tplSec = f.sectionId; render(); toast('Qo‘shildi'); }
   if (e.target.id === 'secForm') { e.preventDefault(); const name = new FormData(e.target).get('name').trim(); await saveDoc('section', nid('sec:'), { name, order: sections().length }); render(); }
@@ -2954,6 +2967,46 @@ if (DESKTOP) {
   if (sess && sess.token) { S.token = sess.token; S.user = sess.user; await afterLogin(); }
   else render();
 })();
+// ================= XODIM QO'SHISH HUQUQI (admin → Rahbar / Boshqaruvchi) =================
+function grantStaff(uid) {
+  const u = userById(uid); if (!u || ROLE() !== 'admin') return;
+  const on = !u.canAddUsers;
+  const ov = modal(`<h2>${on ? '👥 Xodim qo‘shish huquqini berish' : 'Xodim qo‘shish huquqini olish'}</h2>
+    <p class="muted">${on ? `<b>${esc(u.fullName)}</b> (${roleName(u.role)}) yangi bosh ekspert, ekspert, mutaxassis va xulosa yozuvchilarni qo‘sha oladi. Admin hisobi unga ko‘rinmaydi.` : `<b>${esc(u.fullName)}</b> endi xodim qo‘sha olmaydi.`}</p>
+    <label class="fl">Tasdiqlash uchun admin paroli</label>
+    <input class="inp" type="password" id="grantPw" autocomplete="current-password">
+    <div class="actions" style="justify-content:flex-end"><button class="btn" data-a="no">Bekor qilish</button><button class="btn primary" data-a="ok">Tasdiqlash</button></div>`);
+  const pw = ov.querySelector('#grantPw'); setTimeout(() => pw.focus(), 50);
+  const ok = async () => {
+    try { await trpc('zam_user_grant', { p_id: uid, p_on: on, p_password: pw.value }); }
+    catch (er) { toast('⚠️ ' + (/function|schema cache|zam_user_grant/i.test(er.message) ? 'Bazaga 1.7.23 qo‘shimcha SQL hali qo‘yilmagan' : er.message), 5000); pw.select(); return; }
+    ov.remove(); live.send('users'); await loadUsers(); render();
+    toast(on ? `✅ ${u.fullName} endi xodim qo‘sha oladi` : `${u.fullName} dan huquq olindi`, 4000);
+  };
+  pw.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  ov.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'ok') ok(); else ov.remove(); };
+}
+function viewPeople() {
+  const list = S.users.filter(u => u.role !== 'admin');
+  return `<div class="wrap">
+    <div class="card"><h2>👥 Yangi xodim qo‘shish</h2>
+      <form id="userForm" class="form-grid">
+        <div><label class="fl">F.I.Sh. *</label><input class="inp" name="fullName" required placeholder="Matsapayev Otabek"></div>
+        <div><label class="fl">Qisqa nomi (Word’da chiqadi)</label><input class="inp" name="shortName" placeholder="Matsapayev.O."></div>
+        <div><label class="fl">Login *</label><input class="inp" name="login" required autocomplete="off"></div>
+        <div><label class="fl">Parol *</label><input class="inp" name="password" required autocomplete="new-password"></div>
+        <div><label class="fl">Xodim lavozimi</label><select class="inp" name="role">${staffRoleOptions()}</select></div>
+        <div style="display:flex;align-items:flex-end"><button class="btn primary">➕ Qo‘shish</button></div>
+      </form>
+      <p class="muted small" style="margin-top:8px">Login va parolni yangi xodimga o‘zingiz yetkazing.</p></div>
+    <h2 style="margin-top:22px">Xodimlar (${list.length})</h2>
+    <div class="ulist">${list.map(u => `<div class="ucard">
+      <div class="row wrap" style="gap:8px">${avaHtml(u, 40)}<b class="grow">${esc(u.fullName)}</b><span class="pill">${roleName(u.role)}</span>${u.active ? '<span class="pill on">Faol</span>' : '<span class="pill off">Bloklangan</span>'}</div>
+      <div class="ugrid"><span class="muted">Qisqa nomi</span><span>${esc(u.shortName)}</span><span class="muted">Login</span><span><b>${esc(u.login)}</b></span></div>
+    </div>`).join('')}</div>
+  </div>`;
+}
+
 // ================= Yangi o'zbek alifbosi (O'RQ-1184): Oʻ→Ö, Gʻ→Ğ, Sh→Ş, Ch→Ç; «ng» o'zgarmaydi =================
 // Bazadagi matnlar o'zgartirilmaydi: admin «Yangi alifbo» ni yoqsa, butun ilova va Word/PDF xulosalar yangi alifboda
 // ko'rsatiladi va chiqariladi. «Amaldagi alifbo» ga qaytarilsa — hammasi avvalgidek.

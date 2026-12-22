@@ -1389,4 +1389,6 @@ html.dark .mm-b{background:var(--card)}
 /* yangi alifbo tugmasi (faqat admin) */
 .alfbtn .alfic{font-size:15px;letter-spacing:-.5px}
 .alfbtn.on{color:var(--accent)}
-:root{--zamver:"1.7.22"}
+.grantchk{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--bg2,rgba(0,0,0,.04));cursor:pointer;font-weight:600;width:fit-content}
+.grantchk input{width:18px;height:18px;accent-color:var(--accent,#2563eb);cursor:pointer}
+:root{--zamver:"1.7.23"}
