@@ -868,12 +868,14 @@ function viewProject() {
       const ok = its.filter(x => x.data.status === 'ok').length, xx = its.filter(x => x.data.status === 'x').length;
       if (!isCur && !its.length) return '';
       const own = secOwner(p.id, s.id) === S.user.id; const cand = !own && !secOwner(p.id, s.id) && secCands(p.id, s.id).includes(S.user.id); const dn = own && isCur ? secDone(p, s.id, S.user.id) : '';
-      return `<div class="srow ${xx ? 'has-x' : ''} ${own || cand ? 'my' : ''} ${dn ? 'dn' : ''}" data-act="open-section" data-id="${esc(s.id)}">
+      // zamechaniya berilgan — sariq; «Zamechaniya yo'q» deb belgilangan — yashil
+      const noneMark = !its.length && !!(((secAs(p.id, s.id) || {}).data || {}).none || {})[n];
+      return `<div class="srow ${xx ? 'has-x' : ''} ${own || cand ? 'my' : ''} ${dn ? 'dn' : ''} ${dn === 'items' ? 'dn-y' : ''}" data-act="open-section" data-id="${esc(s.id)}">
         <span class="sno">${i + 1}</span>
         <span class="grow"><b>${esc(s.data.name)}</b>${own ? ' <span class="mytag">👤 Sizniki</span>' : ''}${cand && isCur ? ' <span class="tagw">✋ qabul qiling</span>' : ''}<span class="tp" data-typing-section="${esc(s.id)}"></span></span>
-        ${own && isCur ? `<span class="mst" title="${dn === 'items' ? 'Zamechaniya berilgan' : dn === 'none' ? 'Zamechaniya yo‘q deb belgilangan' : 'Hali bajarilmagan'}">${dn === 'items' ? '✓' : dn === 'none' ? '∅' : '<i class="waitdot"></i>'}</span>` : ''}
+        ${own && isCur ? `<span class="mst ${dn === 'items' ? 'y' : ''}" title="${dn === 'items' ? 'Zamechaniya berilgan' : dn === 'none' ? 'Zamechaniya yo‘q deb belgilangan' : 'Hali bajarilmagan'}">${dn === 'items' ? '✓' : dn === 'none' ? '∅' : '<i class="waitdot"></i>'}</span>` : ''}
         ${(o => o ? `<span class="sown" title="Mas’ul: ${esc((userById(o) || {}).fullName || '')}">${avaHtml(userById(o) || { shortName: '?' }, 20)}</span>` : (c => c.length ? `<span class="sown cand" title="Qabul qilinishi kutilmoqda">${c.map(id => avaHtml(userById(id) || { shortName: '?' }, 18)).join('')}</span>` : '')(secCands(p.id, s.id)))(secOwner(p.id, s.id))}
-        ${its.length ? `<span class="scnt">${its.length}</span>${ok ? `<span class="sok">✓${ok}</span>` : ''}${xx ? `<span class="sx">✗${xx}</span>` : ''}<span class="dot" title="Zamechaniya berilgan"></span>` : ''}
+        ${its.length ? `<span class="scnt">${its.length}</span>${ok ? `<span class="sok">✓${ok}</span>` : ''}${xx ? `<span class="sx">✗${xx}</span>` : ''}<span class="dot y" title="Zamechaniya berilgan"></span>` : noneMark ? '<span class="dot g" title="Zamechaniya yo‘q deb belgilangan"></span>' : ''}
         <span class="arr">›</span></div>`;
     }).join('') || '<div class="empty" style="padding:24px">Bu bosqichda zamechaniya berilmagan</div>'}</div>
 

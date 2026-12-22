@@ -1391,4 +1391,13 @@ html.dark .mm-b{background:var(--card)}
 .alfbtn.on{color:var(--accent)}
 .grantchk{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--bg2,rgba(0,0,0,.04));cursor:pointer;font-weight:600;width:fit-content}
 .grantchk input{width:18px;height:18px;accent-color:var(--accent,#2563eb);cursor:pointer}
-:root{--zamver:"1.7.25"}
+/* 1.7.26: zamechaniya berilgan qism — sariq, «Zamechaniya yo'q» — yashil */
+.srow .dot.y{background:#f5b301;box-shadow:0 0 0 2px var(--bg),0 0 7px #f5b301}
+.srow .dot.g{background:#2ecc71;box-shadow:0 0 0 2px var(--bg),0 0 7px #2ecc71}
+.srow .mst.y{color:#e09b00}
+.srow.my.dn.dn-y{background:#fdf4dc!important;border-color:#f0d28a!important;box-shadow:inset 5px 0 0 #e5a400,var(--cardsh)!important}
+.srow.my.dn.dn-y b{color:#8a5a00}
+.srow.my.dn.dn-y .mytag{background:#e5a400}
+html.dark .srow.my.dn.dn-y{background:#3d3420!important;border-color:#7a6326!important}
+html.dark .srow.my.dn.dn-y b{color:#f3cf7a}
+:root{--zamver:"1.7.26"}
