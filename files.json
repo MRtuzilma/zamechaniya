@@ -1,15 +1,15 @@
 {
- "version": "1.7.23",
+ "version": "1.7.25",
  "files": [
   {
    "p": "app.css",
    "size": 92579,
-   "sha": "1378e4df99b0ef166bd1db5a3d17f9f3d2298b5a654bc791fa1243790bdb2474"
+   "sha": "41b46427e07a91a28cef84edde8cf3ee557aad37076177fccf9e4240445da781"
   },
   {
    "p": "app.js",
-   "size": 281456,
-   "sha": "0a39db23f6fd0c4bd6727f4380dea95ea4e9b32f8f5e0865a4934d5df0a9dfa7"
+   "size": 284787,
+   "sha": "99475c4b8efa9b01f0df6463f3e7ba6f6ea82313c0f73d4586d655f17d0006ca"
   },
   {
    "p": "docxgen.js",
@@ -23,8 +23,8 @@
   },
   {
    "p": "index.html",
-   "size": 1047,
-   "sha": "b4d629083c199c0b07295507f1355a6f244bff23711ac035ab904d5d120e30b8"
+   "size": 1098,
+   "sha": "cebffd36fffcbb111f6029cfddf245f3c7dc614becf67c07caf17417e7d4f586"
   },
   {
    "p": "ovoz.js",
@@ -49,7 +49,7 @@
   {
    "p": "version.js",
    "size": 31,
-   "sha": "9362f0d51a703debd90f528ce1a1d547d40bb6c492b318e22820e291f776f0cf"
+   "sha": "84fb5baa95cf453f22414d8e9f3b29bd8edca097d725e4baaee2d07d7c5bb1f8"
   }
  ]
 }

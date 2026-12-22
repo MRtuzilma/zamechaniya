@@ -227,16 +227,23 @@ async function doSync() {
     const pending = new Set((await IDB.all('outbox')).map(d => d.id));
     while (more) {
       const r = await trpc('zam_sync', { p_since: S.lastRev }, 60000);
+      const w = [];   // bir sahifadagi hamma yozuv xotiraga BITTA tranzaksiyada yoziladi (iPhone'da har biri alohida juda sekin)
       for (const d of r.docs) {
         if (pending.has(d.id)) continue;
         if (d.kind === 'project' && !d.deleted && !S.docs.has(d.id) && startRev > 0 && S.user && d.data.createdBy !== S.user.id) fresh.push(d);
         if (d.kind === 'line' && !d.deleted && !S.docs.has(d.id) && startRev > 0) freshLines++;
         if (d.kind === 'memo' && !d.deleted && !S.docs.has(d.id) && startRev > 0 && S.user && (d.data.to || []).includes(S.user.id)) freshMemos.push(d);
         const old = S.docs.get(d.id);
-        if (old && old.updatedAt === d.updatedAt && !!old.deleted === !!d.deleted) { if (old.rev !== d.rev) { old.rev = d.rev; await IDB.put('docs', d.id, old); } continue; } // o'zimiz yuborgan — qayta chizish shart emas
-        S.docs.set(d.id, d); await IDB.put('docs', d.id, d); changed = true;
+        if (old && old.updatedAt === d.updatedAt && !!old.deleted === !!d.deleted) { if (old.rev !== d.rev) { old.rev = d.rev; w.push(old); } continue; } // o'zimiz yuborgan — qayta chizish shart emas
+        S.docs.set(d.id, d); w.push(d); changed = true;
       }
-      S.lastRev = r.rev; await IDB.put('kv', 'lastRev', S.lastRev); more = r.more;
+      await new Promise((ok, no) => {
+        const t = IDB.db.transaction(['docs', 'kv'], 'readwrite'); const ds = t.objectStore('docs');
+        for (const x of w) ds.put(x, x.id);
+        t.objectStore('kv').put(r.rev, 'lastRev');
+        t.oncomplete = () => ok(); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+      });
+      S.lastRev = r.rev; more = r.more;
     }
     S.online = true; S.syncError = null; S.lastSync = Date.now();
     S.outboxCount = (await IDB.all('outbox')).length; S.imgOutCount = (await IDB.all('imgout')).length;
@@ -286,7 +293,9 @@ const live = {
   track(st) { this.state = { ...this.state, ...st }; try { this.ch && this.ch.track({ userId: S.user.id, name: S.user.shortName, ...this.state }); } catch (e) {} },
 };
 function connectLive() {
-  if (live.ch || !S.token || !window.supabase || cfgMissing()) return;
+  if (live.ch || !S.token || cfgMissing()) return;
+  // jonli aloqa kutubxonasi ochilishni sekinlashtirmasin — kirgandan keyin yuklanadi
+  if (!window.supabase) { if (!live.loading) { live.loading = true; loadScript('vendor/supabase.js').then(() => { live.loading = false; connectLive(); }, () => { live.loading = false; }); } return; }
   try {
     live.client = live.client || window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const ch = live.client.channel('zam-live', { config: { presence: { key: S.user.id }, broadcast: { self: false } } });
@@ -484,7 +493,7 @@ const roleName = r => ROLES[r] || 'Ekspert';
 // Xodim qo'shish huquqi: admin yoki admin huquq bergan Rahbar/Boshqaruvchi (o'z ro'yxatida admin ko'rinmaydi)
 const STAFF_ROLES = ['bosh', 'expert', 'mutaxassis', 'xulosachi'];
 const canAddStaff = () => !!S.user && ['hisobchi', 'boshqaruvchi'].includes(ROLE()) && !!(userById(S.user.id) || S.user).canAddUsers;
-const staffRoleOptions = () => STAFF_ROLES.map(k => `<option value="${k}" ${k === 'expert' ? 'selected' : ''}>${ROLES[k]}</option>`).join('');
+const staffRoleOptions = (sel = 'expert') => STAFF_ROLES.map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${ROLES[k]}</option>`).join('');
 const roleOptions = sel => Object.entries(ROLES).filter(([k]) => k !== 'admin' || sel === 'admin').map(([k, v]) => `<option value="${k}" ${k === (sel || 'expert') ? 'selected' : ''}>${v}</option>`).join('');
 const ROLE = () => (S.user && S.user.role) || 'expert';
 const canRemark = (r = ROLE()) => ['admin', 'bosh', 'expert', 'mutaxassis'].includes(r);   // zamechaniya beradi
@@ -500,7 +509,12 @@ S.adminMode = (() => { try { return localStorage.getItem('zamAdminMode') || 'lea
 const adminLead = () => ROLE() === 'admin' && S.adminMode !== 'exp';
 const isLead = (r = ROLE()) => isMgr(r) || r === 'rais' || (r === 'admin' && adminLead()); // ixcham ro'yxat
 const dockStaff = () => ROLE() === 'rais' || adminLead();
-const canCreate = (r = ROLE()) => r === 'admin' || r === 'bosh' || isMgr(r) || (canRemark(r) && settings().expertsCreate === '1');                     // ish qo'shadi va ma'lumotlarini o'zgartiradi
+const canCreateOld = (r = ROLE()) => r === 'admin' || r === 'bosh' || isMgr(r) || (canRemark(r) && settings().expertsCreate === '1');
+// Yangi ish qo'shish: admin belgilagan xodimlar (admin hali hech kimni belgilamagan bo'lsa — avvalgi qoida)
+const CREATE_ROLES = ['bosh', 'expert', 'mutaxassis', 'hisobchi', 'boshqaruvchi'];
+const creatorsList = () => Array.isArray(settings().creators) ? settings().creators : null;
+const userCanCreate = u => !!u && (u.role === 'admin' || (creatorsList() ? creatorsList().includes(u.id) && CREATE_ROLES.includes(u.role) : canCreateOld(u.role)));
+const canCreate = (r = ROLE()) => r === 'admin' || (creatorsList() && S.user && r === ROLE() ? userCanCreate(userById(S.user.id) || S.user) : canCreateOld(r));                     // ish qo'shadi va ma'lumotlarini o'zgartiradi
 const isRemarker = u => u && u.active !== false && ['bosh', 'expert', 'mutaxassis'].includes(u.role);
 const isPayee = u => u && u.active !== false && ['bosh', 'expert', 'mutaxassis', 'xulosachi'].includes(u.role); // foiz oladiganlar
 
@@ -687,7 +701,7 @@ async function publicDownload(id) {
     });
     let dx = { settings: b.settings || {}, project: b.project, round: { n: b.n, comment: b.round ? b.round.comment : '' }, items, experts };
     if ((b.settings || {}).alifbo === 'yangi') dx = ALF.deep(dx);
-    const blob = await DocxGen.build(window.docx, dx);
+    await loadScript('vendor/docx.iife.js'); const blob = await DocxGen.build(window.docx, dx);
     downloadBlob(blob, DocxGen.fileName(dx.project, b.n));
   } catch (e) { toast('⚠️ ' + e.message, 4000); }
 }
@@ -1088,7 +1102,7 @@ async function makeWord(n) {
     const rd = roundDoc(p.id, n);
     let dx = { settings: settings(), project: p.data, round: { n, comment: rd ? rd.data.comment : '' }, items, experts };
     if (ALF.on()) dx = ALF.deep(dx);
-    const blob = await DocxGen.build(window.docx, dx);
+    await loadScript('vendor/docx.iife.js'); const blob = await DocxGen.build(window.docx, dx);
     downloadBlob(blob, DocxGen.fileName(dx.project, n));
   } catch (e) { console.error(e); toast('⚠️ Word yasashda xato: ' + e.message, 5000); }
 }
@@ -1116,6 +1130,8 @@ function viewAdmin() {
         <span class="muted">Login</span><span><b>${esc(u.login)}</b></span>
         <span class="muted">Parol</span><span>${u.password ? `<b class="pw" data-pw="${esc(u.password)}">••••••</b> <button class="btn ghost sm" data-act="pw-show" title="Ko‘rsatish">👁</button>` : '<span class="muted small">noma’lum — yangisini qo‘ying</span>'}</span>
       </div>
+      ${CREATE_ROLES.includes(u.role) ? `<label class="grantchk" title="Belgilangan xodimlar yangi ish qo‘sha oladi. Hech kim belgilanmagan bo‘lsa — avvalgi qoida ishlaydi.">
+        <input type="checkbox" data-act="u-create" data-id="${esc(u.id)}" ${userCanCreate(u) ? 'checked' : ''}> <span>➕ Yangi ish qo‘shish huquqi</span></label>` : ''}
       ${['hisobchi', 'boshqaruvchi'].includes(u.role) ? `<label class="grantchk" title="Belgilansa — bu xodim yangi ekspert, bosh ekspert, mutaxassis va xulosa yozuvchilarni qo‘sha oladi. Admin hisobini ko‘rmaydi.">
         <input type="checkbox" data-act="u-grant" data-id="${esc(u.id)}" ${u.canAddUsers ? 'checked' : ''}> <span>👥 Xodim qo‘shish huquqi</span></label>` : ''}
       <div class="row wrap" style="gap:8px;margin-top:10px">
@@ -1256,14 +1272,17 @@ function openCfgForm(L0, P0) {
 function openUserEdit(u) {
   if (!u) return;
   const self = u.id === S.user.id;
+  const dlg = ROLE() !== 'admin' && !self;   // huquq berilgan Rahbar/Boshqaruvchi tahrirlayapti
+  if (dlg && !(canAddStaff() && STAFF_ROLES.includes(u.role))) return;
   const ov = modal(`<h2>Foydalanuvchini tahrirlash</h2>
     <form id="uEdit">
       ${photoBlock(u)}
       <label class="fl">F.I.Sh.</label><input class="inp" name="fullName" value="${esc(u.fullName)}" required>
       <label class="fl">Qisqa nomi (Word’da chiqadi)</label><input class="inp" name="shortName" value="${esc(u.shortName)}">
       <label class="fl">Login</label><input class="inp" name="login" value="${esc(u.login)}" required autocomplete="off">
-      <label class="fl">Parol ${u.password ? '' : '(hozirgisi noma’lum)'}</label><input class="inp" name="password" value="${esc(u.password || '')}" autocomplete="off" placeholder="Yangi parol">
-      ${self ? '' : `<label class="fl">Xodim lavozimi</label><select class="inp" name="role">${roleOptions(u.role)}</select>`}
+      ${dlg ? `<label class="fl">Yangi parol <span class="muted small">(bo‘sh qolsa — o‘zgarmaydi)</span></label><input class="inp" name="password" value="" autocomplete="new-password" placeholder="Yangi parol">`
+        : `<label class="fl">Parol ${u.password ? '' : '(hozirgisi noma’lum)'}</label><input class="inp" name="password" value="${esc(u.password || '')}" autocomplete="off" placeholder="Yangi parol">`}
+      ${self ? '' : `<label class="fl">Xodim lavozimi</label><select class="inp" name="role">${dlg ? staffRoleOptions(u.role) : roleOptions(u.role)}</select>`}
       <div class="err" id="uErr"></div>
       <div class="actions" style="justify-content:flex-end"><button type="button" class="btn" data-close>Bekor qilish</button><button class="btn primary">Saqlash</button></div>
     </form>`);
@@ -1855,7 +1874,10 @@ async function exportReportPdf() {
 }
 
 // ================= hisobotni Excel'ga yuklab olish =================
-function loadScript(src) { return new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`) && window.ExcelJS) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+const _ls = {};
+function loadScript(src) {   // har bir kutubxona bir marta yuklanadi
+  return _ls[src] || (_ls[src] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = e => { delete _ls[src]; s.remove(); no(new Error('Fayl yuklanmadi: ' + src)); }; document.head.appendChild(s); }));
+}
 // Excel uchun umumiy uslublar
 // Hamma kataklarga bir xil shrift (Calibri) — nomi yozilmagan kataklarni Excel boshqa shriftda ko'rsatardi
 function xlsFonts(wb) {
@@ -2630,6 +2652,7 @@ document.addEventListener('click', async e => {
   else if (a === 'profile') openProfile();
   else if (a === 'go-people') { go({ view: 'people' }); loadUsers().then(render); }
   else if (a === 'u-grant') { e.preventDefault(); grantStaff(id); }
+  else if (a === 'u-create') { e.preventDefault(); toggleCreator(id); }
   else if (a === 'go-admin') { go({ view: 'admin' }); loadUsers().then(render); }
   else if (a === 'admin-tab') go({ view: 'admin', adminTab: el.dataset.t });
   else if (a === 'back') go({ view: 'projects', projectId: null, roundView: null });
@@ -2986,6 +3009,15 @@ function grantStaff(uid) {
   pw.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
   ov.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'ok') ok(); else ov.remove(); };
 }
+async function toggleCreator(uid) {
+  const u = userById(uid); if (!u || ROLE() !== 'admin' || !CREATE_ROLES.includes(u.role)) return;
+  // birinchi marta: hozir ish qo'sha oladiganlar ro'yxatga olinadi, keyin shu xodim o'zgartiriladi
+  const cur = creatorsList() || S.users.filter(x => x.role !== 'admin' && CREATE_ROLES.includes(x.role) && canCreateOld(x.role)).map(x => x.id);
+  const on = !userCanCreate(u);
+  const next = on ? [...new Set([...cur, uid])] : cur.filter(x => x !== uid);
+  await saveDoc('settings', 'settings', { ...settings(), creators: next });
+  render(); toast(on ? `✅ ${u.fullName} endi yangi ish qo‘sha oladi` : `${u.fullName} endi yangi ish qo‘sha olmaydi`, 3500);
+}
 function viewPeople() {
   const list = S.users.filter(u => u.role !== 'admin');
   return `<div class="wrap">
@@ -3003,6 +3035,9 @@ function viewPeople() {
     <div class="ulist">${list.map(u => `<div class="ucard">
       <div class="row wrap" style="gap:8px">${avaHtml(u, 40)}<b class="grow">${esc(u.fullName)}</b><span class="pill">${roleName(u.role)}</span>${u.active ? '<span class="pill on">Faol</span>' : '<span class="pill off">Bloklangan</span>'}</div>
       <div class="ugrid"><span class="muted">Qisqa nomi</span><span>${esc(u.shortName)}</span><span class="muted">Login</span><span><b>${esc(u.login)}</b></span></div>
+      ${STAFF_ROLES.includes(u.role) ? `<div class="row wrap" style="gap:8px;margin-top:10px">
+        <button class="btn sm" data-act="u-edit" data-id="${esc(u.id)}">✏️ Tahrirlash</button>
+        <button class="btn sm" data-act="u-toggle" data-id="${esc(u.id)}">${u.active ? '⛔ Bloklash' : '✅ Faollashtirish'}</button></div>` : ''}
     </div>`).join('')}</div>
   </div>`;
 }
